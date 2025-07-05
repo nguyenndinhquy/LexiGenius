@@ -1,1 +1,3 @@
-# Initialize extensions like SQLAlchemy, etc.
+from flask_sqlalchemy import SQLAlchemy
+
+db = SQLAlchemy()
