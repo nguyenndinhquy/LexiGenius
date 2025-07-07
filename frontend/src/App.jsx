@@ -24,7 +24,7 @@ function App({ toggleTheme, currentTheme }) {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-background text-primary-text font-sans">
+    <div className="flex flex-col min-h-screen bg-neutral-lighter text-primary-text font-sans">
       <Header 
         showHome={() => setCurrentView('home')}
         showFlashcards={() => setCurrentView('flashcards')}
@@ -34,7 +34,7 @@ function App({ toggleTheme, currentTheme }) {
         toggleTheme={toggleTheme}
         currentTheme={currentTheme}
       />
-      <main className="flex-grow">
+      <main className="flex-grow p-4 md:p-8">
         {renderView()}
       </main>
       <Footer />

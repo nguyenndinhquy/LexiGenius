@@ -7,7 +7,8 @@ const Header = ({ showHome, showFlashcards, showVocabulary, showLogin, currentVi
         <nav className="flex justify-between items-center">
           {/* Brand */}
           <h1 
-            className="text-3xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent cursor-pointer hover:scale-105 transition-transform duration-200"
+            className="text-3xl font-mono text-primary-text font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent cursor-pointer transition-transform duration-200 warps-text hover:scale-105"            style={{ '--warp-degree': Math.random() * 20 - 10 + 'deg' }}
+
             onClick={showHome}
           >
             LexiGenius
