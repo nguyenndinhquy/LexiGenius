@@ -6,6 +6,10 @@ instance/
 .flaskenv
 .env
 
+#react
+* text=auto
+* text eol=lf
+
 # Node
 node_modules/
 

@@ -1,39 +1,45 @@
-import React, { useState } from 'react'
-import Header from './components/Header'
-import Home from './components/Home'
-import Flashcards from './components/Flashcards'
-import Vocabulary from './components/Vocabulary'
-import Login from './components/LogIn'
-import Footer from './components/Footer'
+import React, { useState } from 'react';
+import Header from './components/Header';
+import Footer from './components/Footer';
+import Home from './components/Home';
+import Flashcards from './components/Flashcards';
+import Vocabulary from './components/Vocabulary';
+import LogIn from './components/LogIn';
 
-function App() {
-  const [currentView, setCurrentView] = useState('home')
+function App({ toggleTheme, currentTheme }) {
+  const [currentView, setCurrentView] = useState('home');
 
-  const showHome = () => setCurrentView('home')
-  const showFlashcards = () => setCurrentView('flashcards')
-  const showVocabulary = () => setCurrentView('vocabulary')
-  const showLogin = () => setCurrentView('login')
+  const renderView = () => {
+    switch (currentView) {
+      case 'flashcards':
+        return <Flashcards />;
+      case 'vocabulary':
+        return <Vocabulary />;
+      case 'login':
+        return <LogIn />;
+      case 'home':
+      default:
+        return <Home showFlashcards={() => setCurrentView('flashcards')} showVocabulary={() => setCurrentView('vocabulary')} />;
+    }
+  };
 
   return (
-    <div className="flex flex-col min-h-screen bg-gray-50 font-sans">
+    <div className="flex flex-col min-h-screen bg-background text-primary-text font-sans">
       <Header 
-        showHome={showHome}
-        showFlashcards={showFlashcards}
-        showVocabulary={showVocabulary}
-        showLogin={showLogin}
+        showHome={() => setCurrentView('home')}
+        showFlashcards={() => setCurrentView('flashcards')}
+        showVocabulary={() => setCurrentView('vocabulary')}
+        showLogin={() => setCurrentView('login')}
         currentView={currentView}
+        toggleTheme={toggleTheme}
+        currentTheme={currentTheme}
       />
-      
       <main className="flex-grow">
-        {currentView === 'home' && <Home showFlashcards={showFlashcards} showVocabulary={showVocabulary} />}
-        {currentView === 'flashcards' && <Flashcards />}
-        {currentView === 'vocabulary' && <Vocabulary />}
-        {currentView === 'login' && <Login onLogin={() => setCurrentView('home')} />}
+        {renderView()}
       </main>
-      
       <Footer />
     </div>
-  )
+  );
 }
 
-export default App
+export default App;

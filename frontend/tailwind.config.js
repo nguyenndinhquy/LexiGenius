@@ -1,45 +1,25 @@
 /** @type {import('tailwindcss').Config} */
-export default {
-  corePlugins: {
-    fontWeight: true,
-  },
+module.exports = {
   content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
+    "./src/**/*.{js,jsx,ts,tsx}",
+    "./public/index.html"
   ],
   theme: {
     extend: {
-      keyframes: {
-        fadeIn: {
-          '0%': { opacity: 0 },
-          '100%': { opacity: 1 },
-        },
-        fadeInDown: {
-          '0%': {
-            opacity: 0,
-            transform: 'translateY(-20px)',
-          },
-          '100%': {
-            opacity: 1,
-            transform: 'translateY(0)',
-          },
-        },
-      },
-      animation: {
-        'fade-in': 'fadeIn 0.5s ease-out forwards',
-        'fade-in-down': 'fadeInDown 0.6s ease-out forwards',
-      },
       colors: {
-        background: '#F8F7F4', // Soft off-white
-        'primary-text': '#3D405B', // Muted dark blue
-        'secondary-text': '#818494', // Light gray-blue
-        accent: '#E07A5F', // Terracotta
-        'accent-dark': '#B85C3A', // Darker Terracotta for hover
-        neutral: '#F2E2D2', // Beige
-      },
-      fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui'],
-      },
+        'primary': '#6366F1', // Example: Indigo 500
+        'primary-dark': '#4F46E5', // Example: Indigo 600
+        'secondary': '#EC4899', // Example: Pink 500
+        'accent': '#10B981', // Example: Emerald 500
+        'accent-dark': '#059669', // Example: Emerald 600
+        'surface': '#FFFFFF', // White
+        'border': '#E5E7EB', // Gray 200
+        'primary-text': '#1F2937', // Gray 800
+        'secondary-text': '#6B7280', // Gray 500
+        'neutral-lighter': '#F9FAFB', // Gray 50
+        'neutral-light': '#F3F4F6', // Gray 100
+        'danger': '#EF4444', // Red 500
+      }
     },
   },
   plugins: [],
