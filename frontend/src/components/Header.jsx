@@ -1,6 +1,6 @@
 import React from 'react';
 
-const Header = ({ showHome, showFlashcards, showVocabulary, currentView }) => {
+const Header = ({ showHome, showFlashcards, showVocabulary, showLogin, currentView }) => {
   return (
     <header className="bg-background/80 backdrop-blur-sm sticky top-0 z-20 border-b border-neutral/70">
       <div className="container mx-auto px-4 py-4">
@@ -18,7 +18,8 @@ const Header = ({ showHome, showFlashcards, showVocabulary, currentView }) => {
             {[
               { label: 'Home', onClick: showHome, view: 'home' },
               { label: 'Flashcards', onClick: showFlashcards, view: 'flashcards' },
-              { label: 'Vocabulary', onClick: showVocabulary, view: 'vocabulary' }
+              { label: 'Vocabulary', onClick: showVocabulary, view: 'vocabulary' },
+              { label: 'Login', onClick: showLogin, view: 'login' } 
             ].map(({ label, onClick, view }) => (
               <button
                 key={view}
@@ -30,9 +31,6 @@ const Header = ({ showHome, showFlashcards, showVocabulary, currentView }) => {
                 {label}
               </button>
             ))}
-            <button className="font-semibold py-2 px-4 rounded-lg shadow-md transition-all duration-300 ease-in-out bg-accent text-white hover:bg-opacity-90 hover:shadow-lg">
-              Sign In
-            </button>
           </div>
         </nav>
       </div>
