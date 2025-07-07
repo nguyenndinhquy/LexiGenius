@@ -13,7 +13,7 @@ function App() {
   const showVocabulary = () => setCurrentView('vocabulary')
 
   return (
-    <div className="bg-gradient-pastel min-h-screen font-sans text-slate-700">
+    <div className="flex flex-col min-h-screen bg-gray-50 font-sans">
       <Header 
         showHome={showHome}
         showFlashcards={showFlashcards}
@@ -21,8 +21,8 @@ function App() {
         currentView={currentView}
       />
       
-      <main>
-        {currentView === 'home' && <Home showFlashcards={showFlashcards} />}
+      <main className="flex-grow">
+        {currentView === 'home' && <Home showFlashcards={showFlashcards} showVocabulary={showVocabulary} />}
         {currentView === 'flashcards' && <Flashcards />}
         {currentView === 'vocabulary' && <Vocabulary />}
       </main>

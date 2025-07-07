@@ -28,63 +28,67 @@ const Vocabulary = () => {
   }, [searchTerm])
 
   return (
-    <section className="container mx-auto px-4 py-16 fade-in">
-      <div className="text-center max-w-5xl mx-auto">
-        <h2 className="text-4xl md:text-5xl font-bold text-gradient-teal mb-8">Vocabulary List</h2>
-        <p className="text-xl text-slate-600 mb-12">
-          Explore your complete vocabulary collection with examples and definitions
-        </p>
-        
-        <div className="glass-effect rounded-3xl shadow-2xl p-8">
+    <section className="bg-background flex-grow">
+      <div className="container mx-auto px-4 py-16">
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-4xl md:text-5xl font-bold text-primary-text mb-4">Vocabulary List</h2>
+            <p className="text-lg text-secondary-text">
+              Explore your vocabulary collection with examples and definitions.
+            </p>
+          </div>
+          
           <div className="mb-8">
             <input 
               type="text" 
-              placeholder="Search vocabulary, definitions, or examples..."
+              placeholder="Search your vocabulary..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="input-focus w-full px-6 py-4 bg-white/80 border-2 border-stone-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-transparent text-lg"
+              className="w-full px-4 py-3 rounded-lg border border-neutral focus:outline-none focus:ring-2 focus:ring-accent focus:border-transparent transition-shadow duration-300 shadow-lg"
             />
           </div>
           
-          <div className="overflow-x-auto rounded-2xl">
-            <table className="min-w-full text-left">
-              <thead className="bg-gradient-to-r from-teal-50 to-sky-50">
-                <tr>
-                  <th className="px-8 py-4 text-sm font-bold text-teal-800 uppercase tracking-wider rounded-tl-2xl">
-                    Word
-                  </th>
-                  <th className="px-8 py-4 text-sm font-bold text-teal-800 uppercase tracking-wider">
-                    Definition
-                  </th>
-                  <th className="px-8 py-4 text-sm font-bold text-teal-800 uppercase tracking-wider rounded-tr-2xl">
-                    Example
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white/60 divide-y divide-stone-200">
-                {filteredVocabulary.length === 0 ? (
+          <div className="bg-white rounded-lg shadow-md overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-left">
+                <thead className="bg-neutral/50 border-b border-neutral">
                   <tr>
-                    <td colSpan="3" className="text-center text-slate-500 py-8 text-lg">
-                      No results found. Try a different search term.
-                    </td>
+                    <th className="px-6 py-4 text-sm font-semibold text-primary-text uppercase tracking-wider">
+                      Word
+                    </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-primary-text uppercase tracking-wider">
+                      Definition
+                    </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-primary-text uppercase tracking-wider">
+                      Example
+                    </th>
                   </tr>
-                ) : (
-                  filteredVocabulary.map((item, index) => (
-                    <tr key={index} className="table-row-hover">
-                      <td className="px-8 py-6 whitespace-nowrap">
-                        <div className="text-lg font-bold text-slate-900">{item.word}</div>
-                      </td>
-                      <td className="px-8 py-6">
-                        <div className="text-base text-slate-700 leading-relaxed">{item.definition}</div>
-                      </td>
-                      <td className="px-8 py-6">
-                        <div className="text-sm text-slate-600 italic leading-relaxed">"{item.example}"</div>
+                </thead>
+                <tbody className="divide-y divide-neutral">
+                  {filteredVocabulary.length === 0 ? (
+                    <tr>
+                      <td colSpan="3" className="text-center text-secondary-text py-8">
+                        No results found.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    filteredVocabulary.map((item, index) => (
+                      <tr key={index} className="hover:bg-neutral/30 transition-colors duration-200">
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="font-semibold text-primary-text">{item.word}</div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-secondary-text">{item.definition}</div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-secondary-text italic">"{item.example}"</div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>

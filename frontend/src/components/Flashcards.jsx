@@ -63,61 +63,57 @@ const Flashcards = () => {
   }, [])
 
   return (
-    <section className="container mx-auto px-4 py-16 fade-in">
-      <div className="text-center max-w-3xl mx-auto">
-        <h2 className="text-4xl md:text-5xl font-bold text-gradient-teal mb-8">English Flashcards</h2>
-        <div className="glass-effect rounded-full p-3 mb-10 inline-block">
-          <span className="text-lg font-semibold text-teal-800 px-6">
-            Card <span className="text-teal-600">{currentIndex + 1}</span> of <span className="text-teal-600">{flashcards.length}</span>
-          </span>
-        </div>
-        
-        <div className="relative perspective-1000 mb-10">
-          <div 
-            className={`flashcard-3d relative w-full h-80 transition-transform duration-700 transform-style-preserve-3d cursor-pointer ${
-              isFlipped ? 'card-flipped' : ''
-            }`}
-            onClick={flipCard}
-          >
-            {/* Front of card */}
-            <div className="absolute w-full h-full backface-hidden glass-effect rounded-3xl shadow-2xl p-10 flex flex-col justify-center items-center border-2 border-teal-200">
-              <div className="text-5xl font-bold text-slate-800 mb-4">{currentCard.word}</div>
-              <div className="text-sm text-slate-500 mt-4">Click to flip</div>
-            </div>
-            
-            {/* Back of card */}
-            <div className="absolute w-full h-full backface-hidden bg-gradient-to-br from-teal-500 to-teal-600 text-white rounded-3xl shadow-2xl p-10 flex flex-col justify-center items-center transform rotate-y-180 border-2 border-teal-400">
-              <div className="text-2xl text-center leading-relaxed">{currentCard.definition}</div>
-              <div className="text-sm text-teal-100 mt-4">Click to flip back</div>
+    <section className="bg-background flex-grow">
+      <div className="container mx-auto px-4 py-16">
+        <div className="text-center max-w-3xl mx-auto">
+          <h2 className="text-4xl md:text-5xl font-bold text-primary-text mb-4">Flashcards</h2>
+          <p className="text-secondary-text mb-8">Review and master new words with interactive flashcards.</p>
+          
+          <div className="relative perspective-1000 h-80 mb-8">
+            <div 
+              className={`relative w-full h-full transition-transform duration-700 transform-style-preserve-3d cursor-pointer ${
+                isFlipped ? '[transform:rotateY(180deg)]' : ''
+              }`}
+              onClick={flipCard}
+            >
+              {/* Front of card */}
+              <div className="absolute w-full h-full backface-hidden bg-white rounded-2xl shadow-lg p-10 flex flex-col justify-center items-center">
+                <div className="text-5xl font-bold text-primary-text">{currentCard.word}</div>
+              </div>
+              
+              {/* Back of card */}
+              <div className="absolute w-full h-full backface-hidden bg-accent text-white rounded-2xl p-10 flex flex-col justify-center items-center [transform:rotateY(180deg)]">
+                <div className="text-2xl text-center leading-relaxed">{currentCard.definition}</div>
+              </div>
             </div>
           </div>
-        </div>
-        
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-2xl mx-auto">
-          <button 
-            onClick={previousCard}
-            className="btn-minimal bg-white/80 hover:bg-white text-slate-700 font-semibold rounded-xl px-6 py-3 shadow-lg border border-stone-200"
-          >
-            ← Previous
-          </button>
-          <button 
-            onClick={flipCard}
-            className="btn-minimal bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white font-semibold rounded-xl px-6 py-3 shadow-lg"
-          >
-            Flip Card
-          </button>
-          <button 
-            onClick={nextCard}
-            className="btn-minimal bg-white/80 hover:bg-white text-slate-700 font-semibold rounded-xl px-6 py-3 shadow-lg border border-stone-200"
-          >
-            Next →
-          </button>
-          <button 
-            onClick={shuffle}
-            className="btn-minimal bg-gradient-to-r from-lime-500 to-lime-600 hover:from-lime-600 hover:to-lime-700 text-white font-semibold rounded-xl px-6 py-3 shadow-lg"
-          >
-            🔀 Shuffle
-          </button>
+          
+          <div className="flex justify-center items-center space-x-4 mb-8">
+            <span className="text-lg font-semibold text-secondary-text">
+              Card {currentIndex + 1} of {flashcards.length}
+            </span>
+          </div>
+
+          <div className="flex justify-center items-center space-x-4">
+            <button 
+              onClick={previousCard}
+              className="font-semibold py-2 px-4 rounded-lg shadow-md transition-all duration-300 ease-in-out bg-white text-accent border border-accent hover:bg-accent hover:text-white"
+            >
+              &larr; Previous
+            </button>
+            <button 
+              onClick={nextCard}
+              className="font-semibold py-2 px-4 rounded-lg shadow-md transition-all duration-300 ease-in-out bg-white text-accent border border-accent hover:bg-accent hover:text-white"
+            >
+              Next &rarr;
+            </button>
+            <button 
+              onClick={shuffle}
+              className="font-semibold py-2 px-4 rounded-lg shadow-md transition-all duration-300 ease-in-out bg-accent text-white hover:bg-opacity-90 hover:shadow-lg"
+            >
+              Shuffle
+            </button>
+          </div>
         </div>
       </div>
     </section>

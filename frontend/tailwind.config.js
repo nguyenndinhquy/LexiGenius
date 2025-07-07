@@ -1,5 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  corePlugins: {
+    fontWeight: true,
+  },
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -27,15 +30,15 @@ export default {
         'fade-in-down': 'fadeInDown 0.6s ease-out forwards',
       },
       colors: {
-        'primary': {
-          50: '#eff6ff',
-          500: '#3b82f6',
-          600: '#2563eb',
-          700: '#1d4ed8',
-        }
+        background: '#F8F7F4', // Soft off-white
+        'primary-text': '#3D405B', // Muted dark blue
+        'secondary-text': '#818494', // Light gray-blue
+        accent: '#E07A5F', // Terracotta
+        'accent-dark': '#B85C3A', // Darker Terracotta for hover
+        neutral: '#F2E2D2', // Beige
       },
       fontFamily: {
-        'sans': ['Inter', 'ui-sans-serif', 'system-ui'],
+        sans: ['Inter', 'ui-sans-serif', 'system-ui'],
       },
     },
   },
