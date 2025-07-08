@@ -1,20 +1,29 @@
-import React, { useState, useMemo } from 'react';
-
-const vocabulary = [
-  { word: "Abundant", definition: "Existing in large quantities; plentiful.", example: "The country has an abundant supply of natural resources." },
-  { word: "Diligent", definition: "Having or showing care and conscientiousness in one's work or duties.", example: "The diligent student spent hours preparing for the exam." },
-  { word: "Eloquent", definition: "Fluent or persuasive in speaking or writing.", example: "She delivered an eloquent speech that moved the audience." },
-  { word: "Resilient", definition: "Able to withstand or recover quickly from difficult conditions.", example: "Children are often more resilient than adults." },
-  { word: "Vivid", definition: "Producing powerful feelings or strong, clear images in the mind.", example: "He gave a vivid description of the scene." },
-  { word: "Meticulous", definition: "Showing great attention to detail; very careful and precise.", example: "The artist's work was meticulous, with every detail perfectly rendered." },
-  { word: "Profound", definition: "Very great or intense; having or showing great knowledge or insight.", example: "The book contains profound truths about the nature of life." },
-  { word: "Serene", definition: "Calm, peaceful, and untroubled; tranquil.", example: "The serene lake was a perfect spot for meditation." },
-  { word: "Tenacious", definition: "Tending to keep a firm hold of something; not readily relinquishing a position, principle, or course of action.", example: "The tenacious reporter wouldn't give up on the story." },
-  { word: "Versatile", definition: "Able to adapt or be adapted to many different functions or activities.", example: "The versatile actor could play any role, from comedy to drama." }
-];
+import React, { useState, useMemo, useEffect } from 'react';
+import apiService from '../services/api';
 
 const Vocabulary = () => {
+  const [vocabulary, setVocabulary] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    loadVocabulary();
+  }, []);
+
+  const loadVocabulary = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await apiService.getVocabulary();
+      setVocabulary(data);
+    } catch (err) {
+      setError('Failed to load vocabulary. Please try again.');
+      console.error('Error loading vocabulary:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filteredVocabulary = useMemo(() => {
     if (!searchTerm) return vocabulary;
@@ -25,7 +34,49 @@ const Vocabulary = () => {
       item.definition.toLowerCase().includes(query) ||
       item.example.toLowerCase().includes(query)
     );
-  }, [searchTerm]);
+  }, [searchTerm, vocabulary]);
+
+  const handleToggleMastery = async (id, currentStatus) => {
+    try {
+      await apiService.updateVocabulary(id, { is_mastered: !currentStatus });
+      setVocabulary(vocab => 
+        vocab.map(item => 
+          item.id === id ? { ...item, is_mastered: !currentStatus } : item
+        )
+      );
+    } catch (err) {
+      console.error('Error updating mastery status:', err);
+    }
+  };
+
+  if (loading) {
+    return (
+      <section className="flex-grow flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-secondary-text">Loading vocabulary...</p>
+        </div>
+      </section>
+    );
+  }
+
+  if (error) {
+    return (
+      <section className="flex-grow flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-6xl mb-4">⚠️</div>
+          <h3 className="text-2xl font-semibold text-primary-text mb-2">Error</h3>
+          <p className="text-secondary-text mb-4">{error}</p>
+          <button 
+            onClick={loadVocabulary}
+            className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors"
+          >
+            Try Again
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="flex-grow">
@@ -99,10 +150,16 @@ const Vocabulary = () => {
                   
                   <div className="mt-4 flex justify-between items-center">
                     <div className="flex items-center space-x-2">
-                      <div className="w-2 h-2 bg-success rounded-full"></div>
-                      <span className="text-xs text-secondary-text">Learned</span>
+                      <div className={`w-2 h-2 rounded-full ${item.is_mastered ? 'bg-success' : 'bg-accent'}`}></div>
+                      <span className="text-xs text-secondary-text">
+                        {item.is_mastered ? 'Mastered' : 'Learning'}
+                      </span>
                     </div>
-                    <button className="text-primary hover:text-primary-dark transition-colors duration-200">
+                    <button 
+                      onClick={() => handleToggleMastery(item.id, item.is_mastered)}
+                      className="text-primary hover:text-primary-dark transition-colors duration-200"
+                      title={item.is_mastered ? 'Mark as learning' : 'Mark as mastered'}
+                    >
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
                       </svg>
@@ -122,12 +179,12 @@ const Vocabulary = () => {
                 </div>
                 <div className="h-8 w-px bg-border"></div>
                 <div className="text-center">
-                  <div className="text-2xl font-bold text-success">{Math.round(filteredVocabulary.length * 0.85)}</div>
+                  <div className="text-2xl font-bold text-success">{vocabulary.filter(item => item.is_mastered).length}</div>
                   <div className="text-sm text-secondary-text">Mastered</div>
                 </div>
                 <div className="h-8 w-px bg-border"></div>
                 <div className="text-center">
-                  <div className="text-2xl font-bold text-accent">{Math.round(filteredVocabulary.length * 0.15)}</div>
+                  <div className="text-2xl font-bold text-accent">{vocabulary.filter(item => !item.is_mastered).length}</div>
                   <div className="text-sm text-secondary-text">Learning</div>
                 </div>
               </div>

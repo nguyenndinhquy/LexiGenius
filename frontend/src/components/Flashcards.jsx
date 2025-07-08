@@ -1,22 +1,39 @@
 import React, { useState, useEffect } from 'react';
-
-const vocabulary = [
-  { word: "Abundant", definition: "Existing in large quantities; plentiful.", example: "The country has an abundant supply of natural resources." },
-  { word: "Diligent", definition: "Having or showing care and conscientiousness in one's work or duties.", example: "The diligent student spent hours preparing for the exam." },
-  { word: "Eloquent", definition: "Fluent or persuasive in speaking or writing.", example: "She delivered an eloquent speech that moved the audience." },
-  { word: "Resilient", definition: "Able to withstand or recover quickly from difficult conditions.", example: "Children are often more resilient than adults." },
-  { word: "Vivid", definition: "Producing powerful feelings or strong, clear images in the mind.", example: "He gave a vivid description of the scene." },
-  { word: "Meticulous", definition: "Showing great attention to detail; very careful and precise.", example: "The artist's work was meticulous, with every detail perfectly rendered." },
-  { word: "Profound", definition: "Very great or intense; having or showing great knowledge or insight.", example: "The book contains profound truths about the nature of life." },
-  { word: "Serene", definition: "Calm, peaceful, and untroubled; tranquil.", example: "The serene lake was a perfect spot for meditation." },
-  { word: "Tenacious", definition: "Tending to keep a firm hold of something; not readily relinquishing a position, principle, or course of action.", example: "The tenacious reporter wouldn't give up on the story." },
-  { word: "Versatile", definition: "Able to adapt or be adapted to many different functions or activities.", example: "The versatile actor could play any role, from comedy to drama." }
-];
+import apiService from '../services/api';
 
 const Flashcards = () => {
-  const [flashcards, setFlashcards] = useState([...vocabulary]);
+  const [vocabulary, setVocabulary] = useState([]);
+  const [flashcards, setFlashcards] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    loadVocabulary();
+  }, []);
+
+  useEffect(() => {
+    if (vocabulary.length > 0) {
+      setFlashcards([...vocabulary]);
+      setCurrentIndex(0);
+      setIsFlipped(false);
+    }
+  }, [vocabulary]);
+
+  const loadVocabulary = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await apiService.getVocabulary();
+      setVocabulary(data);
+    } catch (err) {
+      setError('Failed to load vocabulary. Please try again.');
+      console.error('Error loading vocabulary:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const currentCard = flashcards[currentIndex];
 
@@ -60,6 +77,47 @@ const Flashcards = () => {
     window.addEventListener('keydown', handleKeyPress);
     return () => window.removeEventListener('keydown', handleKeyPress);
   }, []);
+
+  if (loading) {
+    return (
+      <section className="flex-grow flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-secondary-text">Loading flashcards...</p>
+        </div>
+      </section>
+    );
+  }
+
+  if (error) {
+    return (
+      <section className="flex-grow flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-6xl mb-4">⚠️</div>
+          <h3 className="text-2xl font-semibold text-primary-text mb-2">Error</h3>
+          <p className="text-secondary-text mb-4">{error}</p>
+          <button 
+            onClick={loadVocabulary}
+            className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors"
+          >
+            Try Again
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (flashcards.length === 0) {
+    return (
+      <section className="flex-grow flex items-center justify-center">
+        <div className="text-center">
+          <div className="text-6xl mb-4">📚</div>
+          <h3 className="text-2xl font-semibold text-primary-text mb-2">No flashcards available</h3>
+          <p className="text-secondary-text">Add some vocabulary words to start studying!</p>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="flex-grow">
