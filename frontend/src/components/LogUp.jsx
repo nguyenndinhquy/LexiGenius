@@ -1,15 +1,25 @@
 import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
-const LogUp = ({ onSignUp }) => {
+const LogUp = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const { register } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email || !password || !confirm) {
+    if (!email.trim() || !password || !confirm) {
       setError('Please fill in all fields.');
+      return;
+    }
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
       return;
     }
     if (password !== confirm) {
@@ -17,56 +27,73 @@ const LogUp = ({ onSignUp }) => {
       return;
     }
     setError('');
-    onSignUp && onSignUp({ email, password });
+    setSubmitting(true);
+    try {
+      await register({ email: email.trim(), password });
+      navigate('/', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Registration failed.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/5 via-secondary/5 to-accent/10 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8 p-10 bg-surface/90 rounded-2xl shadow-2xl border border-border">
-        <div className="flex flex-col items-center mb-4">
-          <span className="inline-block bg-primary text-white rounded-full p-3 shadow mb-2">
-            <svg className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-            </svg>
-          </span>
-          <h2 className="text-3xl font-extrabold text-primary-text mb-1">Create Account</h2>
-          <p className="text-center text-base text-secondary-text">Join Lexi-Genius today</p>
+    <div className="mx-auto max-w-sm py-16">
+      <h1 className="text-2xl font-semibold tracking-tight">Create account</h1>
+      <p className="mt-1 text-muted">Start building your vocabulary.</p>
+
+      <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+        <div>
+          <label htmlFor="email" className="mb-1.5 block text-xs text-muted">Email</label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            autoFocus
+            required
+            className="input"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </div>
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div>
-            <label className="block text-sm font-medium mb-1 text-secondary-text">Email</label>
-            <input
-              type="email"
-              className="w-full px-4 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-neutral-lighter text-primary-text"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              autoComplete="username"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1 text-secondary-text">Password</label>
-            <input
-              type="password"
-              className="w-full px-4 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-neutral-lighter text-primary-text"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              autoComplete="new-password"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1 text-secondary-text">Confirm Password</label>
-            <input
-              type="password"
-              className="w-full px-4 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-neutral-lighter text-primary-text"
-              value={confirm}
-              onChange={e => setConfirm(e.target.value)}
-              autoComplete="new-password"
-            />
-          </div>
-          {error && <div className="text-danger text-sm text-center font-semibold">{error}</div>}
-          <button type="submit" className="w-full bg-gradient-to-r from-primary to-accent text-white font-semibold py-2 rounded-lg hover:from-primary-dark hover:to-accent-dark transition">Sign Up</button>
-        </form>
-      </div>
+        <div>
+          <label htmlFor="password" className="mb-1.5 block text-xs text-muted">Password</label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            className="input"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <p className="mt-1.5 text-xs text-muted">At least 8 characters.</p>
+        </div>
+        <div>
+          <label htmlFor="confirm" className="mb-1.5 block text-xs text-muted">Confirm password</label>
+          <input
+            id="confirm"
+            type="password"
+            autoComplete="new-password"
+            required
+            className="input"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+        </div>
+        {error && <p className="text-danger">{error}</p>}
+        <button type="submit" disabled={submitting} className="btn-primary w-full">
+          {submitting ? 'Creating…' : 'Create account'}
+        </button>
+      </form>
+
+      <p className="mt-6 text-muted">
+        Already have an account?{' '}
+        <Link to="/login" className="text-fg underline underline-offset-4">
+          Log in
+        </Link>
+      </p>
     </div>
   );
 };

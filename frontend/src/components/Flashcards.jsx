@@ -1,161 +1,166 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { reviewApi } from '../api';
 
-const vocabulary = [
-  { word: "Abundant", definition: "Existing in large quantities; plentiful.", example: "The country has an abundant supply of natural resources." },
-  { word: "Diligent", definition: "Having or showing care and conscientiousness in one's work or duties.", example: "The diligent student spent hours preparing for the exam." },
-  { word: "Eloquent", definition: "Fluent or persuasive in speaking or writing.", example: "She delivered an eloquent speech that moved the audience." },
-  { word: "Resilient", definition: "Able to withstand or recover quickly from difficult conditions.", example: "Children are often more resilient than adults." },
-  { word: "Vivid", definition: "Producing powerful feelings or strong, clear images in the mind.", example: "He gave a vivid description of the scene." },
-  { word: "Meticulous", definition: "Showing great attention to detail; very careful and precise.", example: "The artist's work was meticulous, with every detail perfectly rendered." },
-  { word: "Profound", definition: "Very great or intense; having or showing great knowledge or insight.", example: "The book contains profound truths about the nature of life." },
-  { word: "Serene", definition: "Calm, peaceful, and untroubled; tranquil.", example: "The serene lake was a perfect spot for meditation." },
-  { word: "Tenacious", definition: "Tending to keep a firm hold of something; not readily relinquishing a position, principle, or course of action.", example: "The tenacious reporter wouldn't give up on the story." },
-  { word: "Versatile", definition: "Able to adapt or be adapted to many different functions or activities.", example: "The versatile actor could play any role, from comedy to drama." }
+const RATINGS = [
+  { label: 'Again', quality: 1, key: '1' },
+  { label: 'Hard', quality: 3, key: '2' },
+  { label: 'Good', quality: 4, key: '3' },
+  { label: 'Easy', quality: 5, key: '4' },
 ];
 
 const Flashcards = () => {
-  const [flashcards, setFlashcards] = useState([...vocabulary]);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [queue, setQueue] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [done, setDone] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [grading, setGrading] = useState(false);
+  const [error, setError] = useState('');
 
-  const currentCard = flashcards[currentIndex];
-
-  const flipCard = () => {
-    setIsFlipped(!isFlipped);
-  };
-
-  const nextCard = () => {
-    setCurrentIndex((prevIndex) => (prevIndex + 1) % flashcards.length);
-    setIsFlipped(false);
-  };
-
-  const previousCard = () => {
-    setCurrentIndex((prevIndex) => (prevIndex - 1 + flashcards.length) % flashcards.length);
-    setIsFlipped(false);
-  };
-
-  const shuffle = () => {
-    const shuffled = [...flashcards];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  const loadDueCards = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await reviewApi.getDue();
+      const cards = (data?.reviews || []).filter((item) => item.word);
+      setQueue(cards);
+      setTotal(cards.length);
+      setDone(0);
+      setIsFlipped(false);
+    } catch (err) {
+      setError(err.message || 'Failed to load cards.');
+    } finally {
+      setLoading(false);
     }
-    setFlashcards(shuffled);
-    setCurrentIndex(0);
-    setIsFlipped(false);
-  };
-
-  useEffect(() => {
-    const handleKeyPress = (event) => {
-      if (event.key === 'ArrowLeft') {
-        previousCard();
-      } else if (event.key === 'ArrowRight') {
-        nextCard();
-      } else if (event.key === ' ') {
-        event.preventDefault();
-        flipCard();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyPress);
-    return () => window.removeEventListener('keydown', handleKeyPress);
   }, []);
 
-  return (
-    <section className="flex-grow">
-      <div className="container mx-auto px-4 py-16">
-        <div className="text-center max-w-4xl mx-auto">
-          <div className="mb-12 animate-slide-up">
-            <h2 className="text-5xl font-bold mb-4">
-              <span className="bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-                Flashcards
-              </span>
-            </h2>
-            <p className="text-secondary-text text-xl mb-6">
-              Review and master new words with interactive flashcards
-            </p>
-            <div className="flex justify-center items-center space-x-6 text-sm text-secondary-text">
-              <div className="flex items-center space-x-2">
-                <kbd className="px-2 py-1 bg-neutral-light rounded text-xs">Space</kbd>
-                <span>Flip card</span>
-              </div>
-              <div className="flex items-center space-x-2">
-                <kbd className="px-2 py-1 bg-neutral-light rounded text-xs">←</kbd>
-                <kbd className="px-2 py-1 bg-neutral-light rounded text-xs">→</kbd>
-                <span>Navigate</span>
-              </div>
-            </div>
-          </div>
-          
-          <div className="relative perspective-1000 h-96 mb-8">
-            <div 
-              className={`relative w-full h-full transition-transform duration-700 transform-style-preserve-3d cursor-pointer ${
-                isFlipped ? '[transform:rotateY(180deg)]' : ''
-              }`}
-              onClick={flipCard}
-            >
-              <div className="absolute w-full h-full backface-hidden bg-gradient-to-br from-surface to-primary/10 rounded-2xl shadow-xl border-2 border-primary/20 p-10 flex flex-col justify-center items-center hover:shadow-2xl transition-shadow duration-300">
-                <div className="text-6xl font-bold text-primary-text mb-4">{currentCard.word}</div>
-                <div className="text-primary text-lg">Click to reveal definition</div>
-              </div>
-              
-              <div className="absolute w-full h-full backface-hidden bg-gradient-to-br from-secondary to-primary text-white rounded-2xl shadow-xl p-10 flex flex-col justify-center items-center [transform:rotateY(180deg)]">
-                <div className="text-2xl text-center leading-relaxed mb-4 font-medium">{currentCard.definition}</div>
-                <div className="text-secondary-light text-lg italic border-t border-white/20 pt-4">
-                  "{currentCard.example}"
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <div className="mb-8">
-            <div className="flex justify-center items-center space-x-4 mb-4">
-              <span className="text-lg font-semibold text-secondary-text">
-                Card {currentIndex + 1} of {flashcards.length}
-              </span>
-            </div>
-            <div className="w-full max-w-xs mx-auto bg-neutral-light rounded-full h-2">
-              <div 
-                className="bg-gradient-to-r from-primary to-secondary h-2 rounded-full transition-all duration-300"
-                style={{ width: `${((currentIndex + 1) / flashcards.length) * 100}%` }}
-              ></div>
-            </div>
-          </div>
+  useEffect(() => {
+    loadDueCards();
+  }, [loadDueCards]);
 
-          <div className="flex justify-center items-center space-x-4 flex-wrap gap-4">
-            <button 
-              onClick={previousCard}
-              className="flex items-center space-x-2 bg-surface border-2 border-border text-primary-text px-6 py-3 rounded-xl font-semibold hover:bg-neutral-lighter hover:border-primary/30 transition-all duration-200 shadow-md hover:shadow-lg"
-            >
-              <span>←</span>
-              <span>Previous</span>
-            </button>
-            
-            <button 
-              onClick={flipCard}
-              className="flex items-center space-x-2 bg-gradient-to-r from-primary to-secondary text-white px-6 py-3 rounded-xl font-semibold hover:from-primary-dark hover:to-secondary-dark transition-all duration-200 shadow-md hover:shadow-lg"
-            >
-              <span>🔄</span>
-              <span>Flip</span>
-            </button>
-            
-            <button 
-              onClick={nextCard}
-              className="flex items-center space-x-2 bg-surface border-2 border-border text-primary-text px-6 py-3 rounded-xl font-semibold hover:bg-neutral-lighter hover:border-primary/30 transition-all duration-200 shadow-md hover:shadow-lg"
-            >
-              <span>Next</span>
-              <span>→</span>
-            </button>
-            
-            <button 
-              onClick={shuffle}
-              className="flex items-center space-x-2 bg-accent text-white px-6 py-3 rounded-xl font-semibold hover:bg-accent-dark transition-all duration-200 shadow-md hover:shadow-lg"
-            >
-              <span>🔀</span>
-              <span>Shuffle</span>
-            </button>
-          </div>
+  const card = queue[0];
+
+  const flip = useCallback(() => setIsFlipped((prev) => !prev), []);
+
+  const grade = useCallback(
+    async (quality) => {
+      if (!card || grading || !isFlipped) return;
+      setGrading(true);
+      setError('');
+      try {
+        await reviewApi.grade(card.id, quality);
+        setQueue((prev) => prev.filter((item) => item.id !== card.id));
+        setDone((count) => count + 1);
+        setIsFlipped(false);
+      } catch (err) {
+        setError(err.message || 'Failed to save review.');
+      } finally {
+        setGrading(false);
+      }
+    },
+    [card, grading, isFlipped]
+  );
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (!card) return;
+      if (event.key === ' ') {
+        event.preventDefault();
+        flip();
+        return;
+      }
+      const rating = RATINGS.find((r) => r.key === event.key);
+      if (rating) grade(rating.quality);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [card, flip, grade]);
+
+  if (loading) {
+    return <div className="py-24 text-center text-muted">Loading…</div>;
+  }
+
+  if (!card) {
+    return (
+      <section className="mx-auto max-w-md py-20 text-center">
+        <h1 className="text-xl font-semibold">{done > 0 ? 'Session complete' : 'Nothing due'}</h1>
+        <p className="mt-2 text-muted">
+          {done > 0
+            ? `You reviewed ${done} ${done === 1 ? 'card' : 'cards'}.`
+            : 'Come back later, or add more words to your lists.'}
+        </p>
+        {error && <p className="mt-4 text-danger">{error}</p>}
+        <div className="mt-6 flex justify-center gap-3">
+          <Link to="/vocabulary" className="btn-primary">
+            Vocabulary
+          </Link>
+          <button type="button" onClick={loadDueCards} className="btn-ghost">
+            Refresh
+          </button>
         </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="mx-auto max-w-xl">
+      <div className="mb-8">
+        <div className="mb-2 flex justify-between text-xs text-muted">
+          <span>
+            {done + 1} / {total}
+          </span>
+          <span>{queue.length} left</span>
+        </div>
+        <div className="h-0.5 w-full bg-line">
+          <div
+            className="h-0.5 bg-accent transition-all duration-300"
+            style={{ width: `${(done / total) * 100}%` }}
+          />
+        </div>
+      </div>
+
+      {error && <p className="mb-4 text-center text-danger">{error}</p>}
+
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label="Flip card"
+        onClick={flip}
+        className="flex min-h-72 w-full cursor-pointer flex-col items-center justify-center rounded-lg border border-line bg-surface p-10 text-center hover:border-muted/50"
+      >
+        <span className="text-4xl font-semibold tracking-tight">{card.word.word}</span>
+        {isFlipped ? (
+          <span key="back" className="mt-6 block max-w-md animate-[fade_150ms_ease-out]">
+            <span className="block text-lg leading-relaxed">
+              {card.word.definition || 'No definition provided.'}
+            </span>
+            {card.word.example && (
+              <span className="mt-4 block text-muted italic">“{card.word.example}”</span>
+            )}
+          </span>
+        ) : (
+          <span className="mt-6 text-xs text-muted">Press space to reveal</span>
+        )}
+      </div>
+
+      <div className="mt-6 h-12">
+        {isFlipped && (
+          <div className="grid grid-cols-4 gap-2">
+            {RATINGS.map((rating) => (
+              <button
+                key={rating.label}
+                type="button"
+                disabled={grading}
+                onClick={() => grade(rating.quality)}
+                className="btn-ghost flex-col gap-0 py-1.5"
+              >
+                <span>{rating.label}</span>
+                <span className="text-[10px] text-muted">{rating.key}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

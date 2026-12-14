@@ -3,16 +3,17 @@
   "version": "1.0.0",
   "main": "src/main.jsx",
   "scripts": {
-    "dev": "npm run build:css -- --watch & vite",
-    "build:css": "npx tailwindcss -i ./src/index.css -o ./public/tailwind.css --minify",
-    "build": "npm run build:css && vite build",
+    "dev": "vite",
+    "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tailwindcss/vite": "^4.1.11",
     "browserslist": "^4.25.1",
     "caniuse-lite": "^1.0.30001727",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.6.0",
@@ -21,8 +22,5 @@
     "tailwindcss": "^4.1.11",
     "vite": "^7.0.2"
   },
-  "type": "module",
-  "tailwindcss": {
-    "version": "4.1.11"
-  }
+  "type": "module"
 }

@@ -1,50 +1,70 @@
 import React from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import Icon from './Icon';
 
-const Header = ({ showHome, showFlashcards, showVocabulary, showLogin, currentView, toggleTheme, currentTheme }) => {
+const navLink = ({ isActive }) =>
+  `py-1 border-b transition-colors ${
+    isActive ? 'border-fg text-fg' : 'border-transparent text-muted hover:text-fg'
+  }`;
+
+const Header = ({ toggleTheme, currentTheme }) => {
+  const { user, isAuthenticated, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
   return (
-    <header className="bg-surface/95 backdrop-blur-lg sticky top-0 z-50 border-b border-border shadow-md">
-      <div className="container mx-auto px-4 py-4">
-        <nav className="flex justify-between items-center">
-          {/* Brand */}
-          <h1 
-            className="text-3xl font-mono text-primary-text font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent cursor-pointer transition-transform duration-200 warps-text hover:scale-105"            style={{ '--warp-degree': Math.random() * 20 - 10 + 'deg' }}
-
-            onClick={showHome}
-          >
+    <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
+      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
+        <div className="flex items-center gap-8">
+          <Link to="/" className="font-semibold tracking-tight">
             LexiGenius
-          </h1>
+          </Link>
+          {isAuthenticated && (
+            <nav className="flex items-center gap-5">
+              <NavLink to="/flashcards" className={navLink}>
+                Review
+              </NavLink>
+              <NavLink to="/vocabulary" className={navLink}>
+                Vocabulary
+              </NavLink>
+            </nav>
+          )}
+        </div>
 
-          {/* Navigation */}
-          <div className="flex items-center space-x-8">
-            {[
-              { label: 'Home', onClick: showHome, view: 'home', icon: '🏠' },
-              { label: 'Flashcards', onClick: showFlashcards, view: 'flashcards', icon: '📚' },
-              { label: 'Vocabulary', onClick: showVocabulary, view: 'vocabulary', icon: '📝' },
-              { label: 'Login', onClick: showLogin, view: 'login', icon: '👤' } 
-            ].map(({ label, onClick, view, icon }) => (
-              <button
-                key={view}
-                onClick={onClick}
-                className={`group flex items-center space-x-2 px-4 py-2 rounded-lg font-medium transition-all duration-200 ${
-                  currentView === view 
-                    ? 'bg-primary/10 text-primary shadow-sm' 
-                    : 'text-secondary-text hover:text-primary hover:bg-primary/5'
-                }`}
-              >
-                <span className="text-lg transition-transform duration-200 group-hover:scale-110">{icon}</span>
-                <span>{label}</span>
+        <div className="flex items-center gap-3">
+          {isAuthenticated ? (
+            <>
+              <span className="hidden max-w-[180px] truncate text-muted sm:inline" title={user?.email}>
+                {user?.email}
+              </span>
+              <button type="button" onClick={handleLogout} className="text-muted hover:text-fg">
+                Log out
               </button>
-            ))}
-            
-            {/* Theme Toggler */}
-            <button
-              onClick={toggleTheme}
-              className="flex items-center justify-center w-10 h-10 rounded-full bg-surface hover:bg-neutral-light transition-all duration-200 text-2xl"
-            >
-              {currentTheme === 'light' ? '🌕' : '☀️'}
-            </button>
-          </div>
-        </nav>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="text-muted hover:text-fg">
+                Log in
+              </Link>
+              <Link to="/register" className="btn-primary">
+                Sign up
+              </Link>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-line/50 hover:text-fg"
+          >
+            <Icon name={currentTheme === 'light' ? 'moon' : 'sun'} />
+          </button>
+        </div>
       </div>
     </header>
   );
