@@ -1,14 +1,31 @@
-# Compose file for backend, database, and (optionally) LLM
-version: '3.8'
 services:
   backend:
     build: ./backend
     ports:
       - "5002:5002"
-    env_file:
-      - .env
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-not-for-production-use-key}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-not-for-production-use-key}
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/lexigenius_db
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_TARGET: http://backend:5002
+      VITE_OPEN: "false"
+    depends_on:
+      - backend
+
   db:
     image: postgres:15
     restart: always
@@ -20,5 +37,11 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lexigenius_db"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+
 volumes:
   pgdata:

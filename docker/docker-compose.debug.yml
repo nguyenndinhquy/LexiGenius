@@ -1,12 +1,45 @@
 services:
   lexigenius:
-    image: lexigenius
     build:
-      context: .
-      dockerfile: ./Dockerfile
-    command: ["sh", "-c", "pip install debugpy -t /tmp && python /tmp/debugpy --wait-for-client --listen 0.0.0.0:5678 -m flask run --no-debugger --no-reload --host 0.0.0.0 --port 5002"]
+      context: ../backend
+      dockerfile: Dockerfile
+    command:
+      [
+        "sh",
+        "-c",
+        "pip install debugpy -t /tmp && python /tmp/debugpy --listen 0.0.0.0:5678 -m flask --app wsgi:app run --no-debugger --no-reload --host 0.0.0.0 --port 5002",
+      ]
     ports:
-      - 5002:5002
-      - 5678:5678
+      - "5002:5002"
+      - "5678:5678"
     environment:
-      - FLASK_APP=app.py
+      FLASK_APP: wsgi:app
+      SECRET_KEY: ${SECRET_KEY:-dev-only-not-for-production-use-key}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-not-for-production-use-key}
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/lexigenius_db
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:15
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: lexigenius_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lexigenius_db"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
