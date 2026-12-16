@@ -213,7 +213,10 @@ def update_me(user):
     if err is not None:
         return err
 
-    user.timezone = payload.timezone
+    if payload.timezone is not None:
+        user.timezone = payload.timezone
+    if payload.daily_new_limit is not None:
+        user.daily_new_limit = payload.daily_new_limit
     db.session.commit()
     return jsonify(user=user.to_dict())
 

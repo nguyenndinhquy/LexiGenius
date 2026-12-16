@@ -67,12 +67,19 @@ class LoginRequest(AppBaseModel):
 
 
 class UpdateProfileRequest(AppBaseModel):
-    timezone: str
+    timezone: str | None = None
+    daily_new_limit: int | None = Field(default=None, ge=0, le=500)
 
     @field_validator('timezone')
     @classmethod
-    def check_timezone(cls, v: str) -> str:
-        return validate_timezone_name(v)
+    def check_timezone(cls, v: str | None) -> str | None:
+        return None if v is None else validate_timezone_name(v)
+
+    @model_validator(mode='after')
+    def require_any_field(self):
+        if self.timezone is None and self.daily_new_limit is None:
+            raise ValueError('Nothing to update')
+        return self
 
 
 def _validate_password_value(v: str) -> str:
@@ -191,63 +198,124 @@ class VocabListUpdateRequest(AppBaseModel):
         return self
 
 
-class WordCreateRequest(AppBaseModel):
+def _clean_term(v: str | None) -> str | None:
+    if v is None:
+        return None
+    cleaned = v.strip()
+    if not cleaned or len(cleaned) > 200:
+        raise ValueError('Word is required (max 200 characters)')
+    return cleaned
+
+
+def _clean_long_text(v: str | None) -> str:
+    if v is None:
+        return ''
+    cleaned = v.strip()
+    if len(cleaned) > 5000:
+        raise ValueError('Text field is too long (max 5000 characters)')
+    return cleaned
+
+
+def _clean_word_list(v: list[str] | None) -> list[str]:
+    out = []
+    seen = set()
+    for item in v or []:
+        if not isinstance(item, str):
+            raise ValueError('Synonyms and antonyms must be strings')
+        text = item.strip()[:100]
+        if text and text.lower() not in seen:
+            seen.add(text.lower())
+            out.append(text)
+    if len(out) > 20:
+        raise ValueError('At most 20 synonyms or antonyms')
+    return out
+
+
+class QuizQuestionInput(AppBaseModel):
+    question: str
+    options: list[str]
+    answer_index: int
+    explanation: str | None = ''
+
+    @field_validator('question')
+    @classmethod
+    def check_question(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned or len(cleaned) > 1000:
+            raise ValueError('Question text is required (max 1000 characters)')
+        return cleaned
+
+    @field_validator('options')
+    @classmethod
+    def check_options(cls, v: list[str]) -> list[str]:
+        cleaned = [o.strip()[:300] for o in v if isinstance(o, str)]
+        if not 2 <= len(cleaned) <= 6 or not all(cleaned):
+            raise ValueError('A question needs 2 to 6 non-empty options')
+        return cleaned
+
+    @field_validator('explanation')
+    @classmethod
+    def check_explanation(cls, v: str | None) -> str:
+        return (v or '').strip()[:2000]
+
+    @model_validator(mode='after')
+    def check_answer(self):
+        if not 0 <= self.answer_index < len(self.options):
+            raise ValueError('answer_index must point at one of the options')
+        return self
+
+
+WORD_TEXT_FIELDS = ('definition', 'example', 'ipa', 'meaning_vi')
+WORD_FIELDS = (
+    'word', *WORD_TEXT_FIELDS, 'synonyms', 'antonyms', 'questions', 'is_favorite', 'is_learned'
+)
+
+
+class _WordFieldsMixin(AppBaseModel):
+    @field_validator('word', check_fields=False)
+    @classmethod
+    def check_word(cls, v: str | None) -> str | None:
+        return _clean_term(v)
+
+    @field_validator(*WORD_TEXT_FIELDS, check_fields=False)
+    @classmethod
+    def check_text(cls, v: str | None) -> str:
+        return _clean_long_text(v)
+
+    @field_validator('synonyms', 'antonyms', check_fields=False)
+    @classmethod
+    def check_lists(cls, v: list[str] | None) -> list[str]:
+        return _clean_word_list(v)
+
+
+class WordCreateRequest(_WordFieldsMixin):
     word: str
     definition: str | None = ''
     example: str | None = ''
+    ipa: str | None = ''
+    meaning_vi: str | None = ''
+    synonyms: list[str] | None = None
+    antonyms: list[str] | None = None
+    questions: list[QuizQuestionInput] | None = Field(default=None, max_length=10)
     is_favorite: StrictBool = False
     is_learned: StrictBool = False
 
-    @field_validator('word')
-    @classmethod
-    def check_word(cls, v: str) -> str:
-        cleaned = v.strip()
-        if not cleaned or len(cleaned) > 200:
-            raise ValueError('Word is required (max 200 characters)')
-        return cleaned
 
-    @field_validator('definition', 'example')
-    @classmethod
-    def check_optional_text(cls, v: str | None) -> str:
-        if v is None:
-            return ''
-        cleaned = v.strip()
-        if len(cleaned) > 5000:
-            raise ValueError('Definition or example is too long (max 5000 characters)')
-        return cleaned
-
-
-class WordUpdateRequest(AppBaseModel):
+class WordUpdateRequest(_WordFieldsMixin):
     word: str | None = None
     definition: str | None = None
     example: str | None = None
+    ipa: str | None = None
+    meaning_vi: str | None = None
+    synonyms: list[str] | None = None
+    antonyms: list[str] | None = None
+    questions: list[QuizQuestionInput] | None = Field(default=None, max_length=10)
     is_favorite: StrictBool | None = None
     is_learned: StrictBool | None = None
 
-    @field_validator('word')
-    @classmethod
-    def check_word(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        cleaned = v.strip()
-        if not cleaned or len(cleaned) > 200:
-            raise ValueError('Word is required (max 200 characters)')
-        return cleaned
-
-    @field_validator('definition', 'example')
-    @classmethod
-    def check_optional_text(cls, v: str | None) -> str | None:
-        if v is None:
-            return ''
-        cleaned = v.strip()
-        if len(cleaned) > 5000:
-            raise ValueError('Definition or example is too long (max 5000 characters)')
-        return cleaned
-
     @model_validator(mode='after')
     def require_any_field(self):
-        allowed = {'word', 'definition', 'example', 'is_favorite', 'is_learned'}
-        if not (self.model_fields_set & allowed):
+        if not (self.model_fields_set & set(WORD_FIELDS)):
             raise ValueError('Nothing to update')
         if 'word' in self.model_fields_set and self.word is None:
             raise ValueError('Word is required')
@@ -258,19 +326,40 @@ class WordUpdateRequest(AppBaseModel):
         return self
 
 
-class ReviewGradeRequest(AppBaseModel):
-    quality: int
+class BulkWordsRequest(AppBaseModel):
+    words: list[WordCreateRequest] = Field(min_length=1, max_length=500)
 
-    @field_validator('quality', mode='before')
+
+class ReviewGradeRequest(AppBaseModel):
+    """FSRS rating 1-4 (Again/Hard/Good/Easy). Legacy SM-2 ``quality`` 0-5 is still accepted."""
+
+    rating: int | None = None
+    quality: int | None = None
+
+    @field_validator('rating', 'quality', mode='before')
     @classmethod
-    def check_quality(cls, v):
+    def check_int(cls, v):
+        if v is None:
+            return None
         if isinstance(v, bool):
-            raise ValueError('quality must be an integer from 0 to 5')
+            raise ValueError('must be an integer')
         if isinstance(v, float) and v.is_integer():
             v = int(v)
-        if not isinstance(v, int) or v < 0 or v > 5:
-            raise ValueError('quality must be an integer from 0 to 5')
+        if not isinstance(v, int):
+            raise ValueError('must be an integer')
         return v
+
+    @model_validator(mode='after')
+    def check_one(self):
+        if self.rating is not None:
+            if not 1 <= self.rating <= 4:
+                raise ValueError('rating must be an integer from 1 to 4')
+        elif self.quality is not None:
+            if not 0 <= self.quality <= 5:
+                raise ValueError('quality must be an integer from 0 to 5')
+        else:
+            raise ValueError('rating is required')
+        return self
 
 
 class AIGenerateRequest(AppBaseModel):
@@ -282,6 +371,28 @@ class AIGenerateRequest(AppBaseModel):
         cleaned = v.strip()
         if not cleaned or len(cleaned) > 200:
             raise ValueError('Word is required (max 200 characters)')
+        return cleaned
+
+
+class AITopicListRequest(AppBaseModel):
+    topic: str
+    count: int = Field(default=10, ge=3, le=30)
+    level: str = 'intermediate'
+
+    @field_validator('topic')
+    @classmethod
+    def check_topic(cls, v: str) -> str:
+        cleaned = ' '.join(v.split())
+        if not cleaned or len(cleaned) > 120:
+            raise ValueError('Topic is required (max 120 characters)')
+        return cleaned
+
+    @field_validator('level')
+    @classmethod
+    def check_level(cls, v: str) -> str:
+        cleaned = v.strip().lower()
+        if cleaned not in {'beginner', 'intermediate', 'advanced'}:
+            raise ValueError('level must be beginner, intermediate or advanced')
         return cleaned
 
 

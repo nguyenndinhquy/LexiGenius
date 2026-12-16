@@ -1,6 +1,6 @@
 # LexiGenius
 
-Ứng dụng học từ vựng tiếng Anh với lặp lại ngắt quãng (SM-2) và tạo bộ học tập bằng AI.
+Ứng dụng học từ vựng tiếng Anh với lặp lại ngắt quãng (FSRS) và tạo bộ học tập bằng AI.
 
 - **Backend**: Flask, Flask-SQLAlchemy, Flask-Migrate, Flask-JWT-Extended, PostgreSQL (hoặc SQLite cho local/test)
 - **Frontend**: React 19, Vite 7, Tailwind CSS v4
@@ -108,14 +108,22 @@ Frontend chạy tại `http://localhost:5173` và tự proxy `/api/*` sang `http
 │   ├── GET    /words/<id>              Chi tiết một từ [JWT]
 │   ├── PUT    /words/<id>              Cập nhật từ (word, definition, example, is_favorite, is_learned) [JWT]
 │   ├── DELETE /words/<id>              Xóa từ [JWT]
+│   ├── POST   /lists/<id>/words/bulk   Thêm nhiều từ (bỏ qua từ trùng) [JWT]
+│   ├── GET    /lists/<id>/export       Xuất bộ từ (?format=csv|apkg|json) [JWT]
+│   ├── POST   /lists/<id>/import       Nhập từ file .csv / .apkg (multipart "file") [JWT]
+│   ├── GET    /decks                   Bộ từ mẫu (IELTS, TOEIC) [JWT]
+│   ├── POST   /decks/<slug>/import     Tạo bộ từ từ bộ mẫu [JWT]
+│   ├── GET    /quiz                    Câu hỏi trắc nghiệm (?list_id&limit) [JWT]
 │   └── GET    /stats                   Thống kê học tập & streak [JWT]
 │
 ├── /review
-│   ├── GET    /due                     Danh sách thẻ đến hạn ôn tập [JWT]
-│   └── POST   /<review_id>             Chấm điểm ôn tập SM-2 (quality: 0..5) [JWT]
+│   ├── GET    /due                     Thẻ đến hạn + thẻ mới theo giới hạn/ngày (?list_id) [JWT]
+│   ├── POST   /<review_id>             Chấm điểm FSRS (rating: 1 Again..4 Easy) [JWT]
+│   └── GET    /stats                   Heatmap, tỉ lệ nhớ, dự báo khối lượng ôn [JWT]
 │
 └── /ai
-    └── POST   /generate                Tạo định nghĩa & ví dụ cho từ vựng bằng AI [JWT]
+    ├── POST   /generate                Bộ học tập AI: IPA, nghĩa Việt, từ đồng/trái nghĩa, câu hỏi (có cache) [JWT]
+    └── POST   /topic-list              Sinh danh sách từ theo chủ đề [JWT]
 ```
 
 Các endpoint đánh dấu `[JWT]` yêu cầu header `Authorization: Bearer <access_token>`.

@@ -59,6 +59,7 @@ class Config:
     FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:5173').rstrip('/')
     SQLALCHEMY_DATABASE_URI = default_database_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # uploads (CSV/.apkg imports)
     DB_INIT_RETRIES = int(os.environ.get('DB_INIT_RETRIES', '15'))
     DB_INIT_DELAY = float(os.environ.get('DB_INIT_DELAY', '1'))
     OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY', '')

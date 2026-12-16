@@ -1,0 +1,33 @@
+{
+  "slug": "toeic",
+  "name": "TOEIC Business Basics",
+  "description": "Common workplace and business words that appear in TOEIC.",
+  "words": [
+    {"word": "agenda", "ipa": "/əˈdʒendə/", "definition": "A list of items to be discussed at a meeting.", "meaning_vi": "chương trình nghị sự", "example": "The budget is the first item on the agenda."},
+    {"word": "applicant", "ipa": "/ˈæplɪkənt/", "definition": "A person who formally applies for a job or position.", "meaning_vi": "người nộp đơn, ứng viên", "example": "We received over two hundred applicants for the role."},
+    {"word": "appointment", "ipa": "/əˈpɔɪntmənt/", "definition": "An arrangement to meet someone at a particular time.", "meaning_vi": "cuộc hẹn", "example": "I have an appointment with the client at 3 p.m."},
+    {"word": "budget", "ipa": "/ˈbʌdʒɪt/", "definition": "A plan of how much money is available and how it will be spent.", "meaning_vi": "ngân sách", "example": "The project is running over budget."},
+    {"word": "colleague", "ipa": "/ˈkɑːliːɡ/", "definition": "A person you work with.", "meaning_vi": "đồng nghiệp", "example": "She discussed the proposal with her colleagues."},
+    {"word": "contract", "ipa": "/ˈkɑːntrækt/", "definition": "A formal written agreement between two or more parties.", "meaning_vi": "hợp đồng", "example": "Both companies signed the contract yesterday."},
+    {"word": "deadline", "ipa": "/ˈdedlaɪn/", "definition": "The latest time by which something must be done.", "meaning_vi": "hạn chót", "example": "The deadline for the report is Friday."},
+    {"word": "delivery", "ipa": "/dɪˈlɪvəri/", "definition": "The act of taking goods or letters to a place.", "meaning_vi": "sự giao hàng", "example": "Free delivery is available for orders over $50."},
+    {"word": "estimate", "ipa": "/ˈestɪmət/", "definition": "An approximate calculation of cost, size or value.", "meaning_vi": "bản ước tính, báo giá", "example": "The builder gave us an estimate for the repairs."},
+    {"word": "expense", "ipa": "/ɪkˈspens/", "definition": "Money spent on something, especially for work.", "meaning_vi": "chi phí", "example": "Travel expenses will be paid by the company."},
+    {"word": "inventory", "ipa": "/ˈɪnvəntɔːri/", "definition": "The stock of goods a business has, or a list of them.", "meaning_vi": "hàng tồn kho", "example": "We check the inventory at the end of every month."},
+    {"word": "invoice", "ipa": "/ˈɪnvɔɪs/", "definition": "A document asking for payment for goods or services.", "meaning_vi": "hóa đơn", "example": "Please send the invoice to our accounts department."},
+    {"word": "itinerary", "ipa": "/aɪˈtɪnəreri/", "definition": "A detailed plan of a journey.", "meaning_vi": "lịch trình", "example": "The travel agent emailed me the itinerary."},
+    {"word": "merchandise", "ipa": "/ˈmɜːrtʃəndaɪs/", "definition": "Goods that are bought and sold.", "meaning_vi": "hàng hóa", "example": "Damaged merchandise can be returned within 30 days."},
+    {"word": "negotiate", "ipa": "/nɪˈɡoʊʃieɪt/", "definition": "To discuss something in order to reach an agreement.", "meaning_vi": "đàm phán, thương lượng", "example": "They negotiated a lower price with the supplier."},
+    {"word": "postpone", "ipa": "/poʊstˈpoʊn/", "definition": "To arrange for something to happen at a later time.", "meaning_vi": "hoãn lại", "example": "The meeting has been postponed until next week."},
+    {"word": "promotion", "ipa": "/prəˈmoʊʃn/", "definition": "A move to a more important job in the same organization.", "meaning_vi": "sự thăng chức", "example": "He got a promotion after two years in sales."},
+    {"word": "purchase", "ipa": "/ˈpɜːrtʃəs/", "definition": "To buy something.", "meaning_vi": "mua", "example": "Tickets can be purchased online."},
+    {"word": "quarterly", "ipa": "/ˈkwɔːrtərli/", "definition": "Happening or produced every three months.", "meaning_vi": "hàng quý", "example": "The quarterly results were better than expected."},
+    {"word": "receipt", "ipa": "/rɪˈsiːt/", "definition": "A piece of paper showing that money has been received.", "meaning_vi": "biên lai", "example": "Keep your receipt in case you need a refund."},
+    {"word": "refund", "ipa": "/ˈriːfʌnd/", "definition": "Money that is paid back to a customer.", "meaning_vi": "tiền hoàn lại", "example": "The store gave me a full refund."},
+    {"word": "reimburse", "ipa": "/ˌriːɪmˈbɜːrs/", "definition": "To pay back money that someone has spent.", "meaning_vi": "hoàn trả tiền", "example": "The company will reimburse your taxi fare."},
+    {"word": "revenue", "ipa": "/ˈrevənuː/", "definition": "The income that a business receives from its activities.", "meaning_vi": "doanh thu", "example": "Online sales now make up half of our revenue."},
+    {"word": "shipment", "ipa": "/ˈʃɪpmənt/", "definition": "A quantity of goods sent together.", "meaning_vi": "lô hàng", "example": "The next shipment will arrive on Monday."},
+    {"word": "supervisor", "ipa": "/ˈsuːpərvaɪzər/", "definition": "A person who is in charge of a group of workers.", "meaning_vi": "người giám sát", "example": "Ask your supervisor before changing the schedule."},
+    {"word": "warranty", "ipa": "/ˈwɔːrənti/", "definition": "A written promise to repair or replace a product if it breaks.", "meaning_vi": "giấy bảo hành", "example": "The laptop comes with a two-year warranty."}
+  ]
+}

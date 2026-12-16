@@ -1,0 +1,33 @@
+{
+  "slug": "ielts",
+  "name": "IELTS Academic Essentials",
+  "description": "High-value academic words for IELTS Writing and Speaking.",
+  "words": [
+    {"word": "abundant", "ipa": "/əˈbʌndənt/", "definition": "Existing in large quantities; more than enough.", "meaning_vi": "dồi dào, phong phú", "example": "The region has abundant natural resources."},
+    {"word": "acquire", "ipa": "/əˈkwaɪər/", "definition": "To gain or obtain something, such as a skill or possession.", "meaning_vi": "đạt được, thu được", "example": "Children acquire language skills remarkably quickly."},
+    {"word": "advocate", "ipa": "/ˈædvəkeɪt/", "definition": "To publicly support or recommend a particular policy or idea.", "meaning_vi": "ủng hộ, tán thành", "example": "Many experts advocate a shorter working week."},
+    {"word": "alleviate", "ipa": "/əˈliːvieɪt/", "definition": "To make a problem or pain less severe.", "meaning_vi": "làm giảm bớt", "example": "The new bridge should alleviate traffic congestion."},
+    {"word": "ambiguous", "ipa": "/æmˈbɪɡjuəs/", "definition": "Having more than one possible meaning; unclear.", "meaning_vi": "mơ hồ, không rõ ràng", "example": "The wording of the question was ambiguous."},
+    {"word": "anticipate", "ipa": "/ænˈtɪsɪpeɪt/", "definition": "To expect or predict something and prepare for it.", "meaning_vi": "dự đoán, lường trước", "example": "We anticipate a sharp rise in demand next year."},
+    {"word": "coherent", "ipa": "/koʊˈhɪrənt/", "definition": "Logical and consistent, so that it is easy to understand.", "meaning_vi": "mạch lạc", "example": "Her essay presents a coherent argument."},
+    {"word": "compelling", "ipa": "/kəmˈpelɪŋ/", "definition": "So convincing or interesting that you have to pay attention.", "meaning_vi": "thuyết phục, hấp dẫn", "example": "There is compelling evidence that exercise improves memory."},
+    {"word": "comprehensive", "ipa": "/ˌkɑːmprɪˈhensɪv/", "definition": "Including all or nearly all aspects of something.", "meaning_vi": "toàn diện", "example": "The report gives a comprehensive overview of the issue."},
+    {"word": "consequence", "ipa": "/ˈkɑːnsəkwens/", "definition": "A result or effect of an action or condition.", "meaning_vi": "hậu quả, kết quả", "example": "Pollution has serious consequences for public health."},
+    {"word": "contemporary", "ipa": "/kənˈtempəreri/", "definition": "Belonging to or happening in the present time.", "meaning_vi": "đương đại, hiện đại", "example": "The museum focuses on contemporary art."},
+    {"word": "controversial", "ipa": "/ˌkɑːntrəˈvɜːrʃl/", "definition": "Causing a lot of public disagreement or discussion.", "meaning_vi": "gây tranh cãi", "example": "Animal testing remains a controversial topic."},
+    {"word": "deteriorate", "ipa": "/dɪˈtɪriəreɪt/", "definition": "To become progressively worse.", "meaning_vi": "xấu đi, suy giảm", "example": "Air quality in big cities continues to deteriorate."},
+    {"word": "detrimental", "ipa": "/ˌdetrɪˈmentl/", "definition": "Causing harm or damage.", "meaning_vi": "có hại", "example": "Too much screen time can be detrimental to sleep."},
+    {"word": "diminish", "ipa": "/dɪˈmɪnɪʃ/", "definition": "To make or become smaller or less important.", "meaning_vi": "giảm bớt, thu nhỏ", "example": "The medicine diminished the pain within an hour."},
+    {"word": "eradicate", "ipa": "/ɪˈrædɪkeɪt/", "definition": "To destroy or get rid of something completely.", "meaning_vi": "xóa bỏ, diệt trừ", "example": "The campaign aims to eradicate malaria."},
+    {"word": "feasible", "ipa": "/ˈfiːzəbl/", "definition": "Possible and practical to do.", "meaning_vi": "khả thi", "example": "Building a tunnel here is not economically feasible."},
+    {"word": "fluctuate", "ipa": "/ˈflʌktʃueɪt/", "definition": "To rise and fall irregularly in number or amount.", "meaning_vi": "dao động, biến động", "example": "Oil prices fluctuated throughout the decade."},
+    {"word": "inevitable", "ipa": "/ɪnˈevɪtəbl/", "definition": "Certain to happen and impossible to avoid.", "meaning_vi": "không thể tránh khỏi", "example": "Some job losses are inevitable as technology advances."},
+    {"word": "mitigate", "ipa": "/ˈmɪtɪɡeɪt/", "definition": "To make something bad less severe or harmful.", "meaning_vi": "giảm nhẹ, làm dịu", "example": "Planting trees can help mitigate the effects of heat waves."},
+    {"word": "phenomenon", "ipa": "/fəˈnɑːmɪnən/", "definition": "A fact or situation that is observed to exist or happen.", "meaning_vi": "hiện tượng", "example": "Remote work has become a global phenomenon."},
+    {"word": "predominant", "ipa": "/prɪˈdɑːmɪnənt/", "definition": "Being the strongest or most common.", "meaning_vi": "chiếm ưu thế, chủ yếu", "example": "Cars are the predominant form of transport in the suburbs."},
+    {"word": "substantial", "ipa": "/səbˈstænʃl/", "definition": "Large in amount, value or importance.", "meaning_vi": "đáng kể", "example": "The company made a substantial investment in research."},
+    {"word": "sustainable", "ipa": "/səˈsteɪnəbl/", "definition": "Able to continue over time without harming the environment.", "meaning_vi": "bền vững", "example": "Cities need more sustainable forms of energy."},
+    {"word": "undermine", "ipa": "/ˌʌndərˈmaɪn/", "definition": "To gradually weaken or damage something.", "meaning_vi": "làm suy yếu, phá hoại ngầm", "example": "Constant criticism can undermine a child's confidence."},
+    {"word": "viable", "ipa": "/ˈvaɪəbl/", "definition": "Capable of working successfully.", "meaning_vi": "khả thi, có thể thành công", "example": "Solar power is now a viable alternative to coal."}
+  ]
+}

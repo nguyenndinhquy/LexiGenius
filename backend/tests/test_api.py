@@ -2,47 +2,35 @@ import pytest
 
 from app import create_app
 from app.config import Config
-from app.services.anki_algorithm import apply_sm2
-from app.services.llm_service import parse_study_pack
+from app.services.llm_service import LLMError, clean_study_pack
 
 
-def test_sm2_progression_and_reset():
-    first = apply_sm2(2.5, 0, 0, 5)
-    assert first['interval'] == 1
-    assert first['repetitions'] == 1
-    assert abs(first['ease'] - 2.6) < 1e-9
-
-    second = apply_sm2(first['ease'], first['interval'], first['repetitions'], 5)
-    assert second['interval'] == 6
-    assert second['repetitions'] == 2
-
-    third = apply_sm2(second['ease'], second['interval'], second['repetitions'], 5)
-    assert third['interval'] == max(1, int(round(6 * second['ease'])))
-    assert third['repetitions'] == 3
-
-    failed = apply_sm2(2.5, 6, 3, 2)
-    assert failed['repetitions'] == 0
-    assert failed['interval'] == 1
-
-    ease = 1.3
-    for _ in range(5):
-        result = apply_sm2(ease, 1, 0, 0)
-        ease = result['ease']
-        assert result['repetitions'] == 0
-        assert result['interval'] == 1
-    assert ease == 1.3
-
-
-def test_parse_study_pack():
-    pack = parse_study_pack(
+def test_clean_study_pack_validates_questions():
+    pack = clean_study_pack(
         'resilient',
-        """```json
-        {"definition": "Able to recover quickly.", "example": "She is resilient.",
-         "questions": [{"question": "What does resilient mean?", "answer": "Able to recover."}]}
-        ```""",
+        {
+            'ipa': '/rɪˈzɪliənt/',
+            'part_of_speech': 'adjective',
+            'definition': 'Able to recover quickly.',
+            'meaning_vi': 'kiên cường',
+            'example': 'She is resilient.',
+            'synonyms': ['tough', 'Tough', 'hardy'],
+            'antonyms': [],
+            'questions': [
+                {'question': 'Q1?', 'options': ['a', 'b', 'c', 'd'], 'answer_index': 2,
+                 'explanation': 'because'},
+                {'question': 'bad', 'options': ['a', 'b'], 'answer_index': 0, 'explanation': ''},
+                {'question': 'bad2', 'options': ['a', 'b', 'c', 'd'], 'answer_index': 7,
+                 'explanation': ''},
+            ],
+        },
     )
-    assert pack['word'] == 'resilient'
-    assert pack['questions'][0]['answer'].startswith('Able')
+    assert pack['synonyms'] == ['tough', 'hardy']
+    assert len(pack['questions']) == 1
+    assert pack['questions'][0]['answer_index'] == 2
+
+    with pytest.raises(LLMError):
+        clean_study_pack('x', {'definition': '', 'example': '', 'questions': []})
 
 
 def test_production_requires_secret_key():

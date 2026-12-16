@@ -12,3 +12,6 @@ tzdata
 Flask-Limiter
 flask-talisman
 
+openai
+fsrs
+genanki

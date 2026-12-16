@@ -13,6 +13,7 @@ class User(db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     is_verified = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     timezone = db.Column(db.String(64), nullable=False, default='UTC', server_default='UTC')
+    daily_new_limit = db.Column(db.Integer, nullable=False, default=20, server_default='20')
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     lists = db.relationship(
@@ -47,6 +48,7 @@ class User(db.Model):
             'email': self.email,
             'is_verified': bool(self.is_verified),
             'timezone': self.timezone or 'UTC',
+            'daily_new_limit': int(self.daily_new_limit if self.daily_new_limit is not None else 20),
             'created_at': iso_utc(self.created_at),
         }
 
@@ -102,6 +104,10 @@ class Word(db.Model):
     word = db.Column(db.String(200), nullable=False)
     definition = db.Column(db.Text, nullable=False, default='')
     example = db.Column(db.Text, nullable=False, default='')
+    ipa = db.Column(db.String(120), nullable=False, default='', server_default='')
+    meaning_vi = db.Column(db.Text, nullable=False, default='', server_default='')
+    synonyms = db.Column(db.JSON, nullable=False, default=list)
+    antonyms = db.Column(db.JSON, nullable=False, default=list)
     is_favorite = db.Column(db.Boolean, nullable=False, default=False)
     is_learned = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
@@ -116,6 +122,12 @@ class Word(db.Model):
         back_populates='card',
         cascade='all, delete-orphan',
     )
+    questions = db.relationship(
+        'QuizQuestion',
+        back_populates='word',
+        cascade='all, delete-orphan',
+        order_by='QuizQuestion.id',
+    )
 
     def to_dict(self, review=None):
         data = {
@@ -124,6 +136,11 @@ class Word(db.Model):
             'word': self.word,
             'definition': self.definition or '',
             'example': self.example or '',
+            'ipa': self.ipa or '',
+            'meaning_vi': self.meaning_vi or '',
+            'synonyms': list(self.synonyms or []),
+            'antonyms': list(self.antonyms or []),
+            'questions': [q.to_dict() for q in self.questions],
             'is_favorite': bool(self.is_favorite),
             'is_learned': bool(self.is_learned),
             'created_at': iso_utc(self.created_at),
@@ -131,6 +148,36 @@ class Word(db.Model):
         if review is not None:
             data['review_id'] = review.id
         return data
+
+
+class QuizQuestion(db.Model):
+    """A saved multiple-choice question about a word (usually AI-generated)."""
+
+    __tablename__ = 'quiz_questions'
+
+    id = db.Column(db.Integer, primary_key=True)
+    word_id = db.Column(
+        db.Integer,
+        db.ForeignKey('words.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    question = db.Column(db.Text, nullable=False)
+    options = db.Column(db.JSON, nullable=False, default=list)
+    answer_index = db.Column(db.Integer, nullable=False, default=0)
+    explanation = db.Column(db.Text, nullable=False, default='', server_default='')
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    word = db.relationship('Word', back_populates='questions')
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'question': self.question,
+            'options': list(self.options or []),
+            'answer_index': self.answer_index,
+            'explanation': self.explanation or '',
+        }
 
 
 class Review(db.Model):
@@ -158,6 +205,12 @@ class Review(db.Model):
     repetitions = db.Column(db.Integer, nullable=False, default=0)
     due_date = db.Column(db.DateTime, nullable=False, index=True)
     last_reviewed = db.Column(db.DateTime, nullable=True)
+    # FSRS memory state. state: 1=learning, 2=review, 3=relearning (fsrs.State).
+    # A card that has never been reviewed has last_reviewed = NULL.
+    state = db.Column(db.Integer, nullable=False, default=1, server_default='1')
+    step = db.Column(db.Integer, nullable=True, default=0)
+    stability = db.Column(db.Float, nullable=True)
+    difficulty = db.Column(db.Float, nullable=True)
 
     user = db.relationship('User', back_populates='reviews')
     card = db.relationship('Word', back_populates='reviews')
@@ -171,6 +224,10 @@ class Review(db.Model):
             'repetitions': self.repetitions,
             'due_date': iso_utc(self.due_date),
             'last_reviewed': iso_utc(self.last_reviewed),
+            'is_new': self.last_reviewed is None,
+            'state': self.state,
+            'stability': self.stability,
+            'difficulty': self.difficulty,
             'word': self.card.to_dict() if self.card is not None else None,
         }
 
@@ -197,7 +254,11 @@ class ReviewLog(db.Model):
         nullable=False,
         index=True,
     )
-    quality = db.Column(db.Integer, nullable=False)
+    quality = db.Column(db.Integer, nullable=True)
+    rating = db.Column(db.Integer, nullable=True)
+    # Card state before this review (fsrs.State) and whether it was a new card.
+    state = db.Column(db.Integer, nullable=True)
+    was_new = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     passed = db.Column(db.Boolean, nullable=False)
     reviewed_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
 
@@ -235,3 +296,16 @@ class AccountToken(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     user = db.relationship('User')
+
+
+class AiCache(db.Model):
+    """Shared cache of AI results. Content is word-level, not user-specific."""
+
+    __tablename__ = 'ai_cache'
+
+    id = db.Column(db.Integer, primary_key=True)
+    cache_key = db.Column(db.String(64), nullable=False, unique=True, index=True)
+    kind = db.Column(db.String(32), nullable=False)
+    payload = db.Column(db.JSON, nullable=False)
+    hits = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)

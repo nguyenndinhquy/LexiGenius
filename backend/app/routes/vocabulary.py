@@ -1,21 +1,24 @@
-from datetime import date, datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
+import random
+from datetime import timedelta
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy import case, func
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
 
 from ..clock import utcnow
 from ..extensions import db
 from ..http import json_error, pagination_meta, parse_pagination, parse_schema
-from ..models import Review, ReviewLog, VocabList, Word
+from ..models import QuizQuestion, Review, ReviewLog, VocabList, Word
 from ..schemas import (
+    WORD_TEXT_FIELDS,
+    BulkWordsRequest,
     VocabListCreateRequest,
     VocabListUpdateRequest,
     WordCreateRequest,
     WordUpdateRequest,
-    validate_timezone_name,
 )
+from ..services.dates import as_date, local_date_expr, local_now, resolve_timezone
 from .auth import login_required
 
 vocabulary_bp = Blueprint('vocabulary', __name__)
@@ -54,6 +57,74 @@ def _duplicate_word(list_id, term, exclude_id=None):
     if exclude_id is not None:
         query = query.filter(Word.id != exclude_id)
     return query.first()
+
+
+def _set_questions(word, questions):
+    word.questions = [
+        QuizQuestion(
+            question=q.question,
+            options=list(q.options),
+            answer_index=q.answer_index,
+            explanation=q.explanation or '',
+        )
+        for q in questions or []
+    ]
+
+
+def _apply_word_fields(word, payload, fields):
+    for field in fields:
+        value = getattr(payload, field)
+        if field in WORD_TEXT_FIELDS:
+            setattr(word, field, value or '')
+        elif field in ('synonyms', 'antonyms'):
+            setattr(word, field, list(value or []))
+        elif field == 'questions':
+            _set_questions(word, value)
+        else:
+            setattr(word, field, value)
+
+
+def new_word(user, vocab_list, payload):
+    """Build a Word (and its new Review card) from a WordCreateRequest; caller commits."""
+    word = Word(list_id=vocab_list.id, word=payload.word)
+    _apply_word_fields(
+        word,
+        payload,
+        (*WORD_TEXT_FIELDS, 'synonyms', 'antonyms', 'questions', 'is_favorite', 'is_learned'),
+    )
+    review = Review(
+        user_id=user.id,
+        card=word,
+        ease=2.5,
+        interval=0,
+        repetitions=0,
+        state=1,
+        step=0,
+        due_date=utcnow(),
+    )
+    db.session.add(word)
+    db.session.add(review)
+    return word, review
+
+
+def add_words_skipping_duplicates(user, vocab_list, payloads):
+    """Insert many words, skipping terms already in the list. Returns (created, skipped)."""
+    existing = {
+        term.lower()
+        for (term,) in db.session.query(Word.word).filter(Word.list_id == vocab_list.id)
+    }
+    created = 0
+    skipped = []
+    for payload in payloads:
+        key = payload.word.lower()
+        if key in existing:
+            skipped.append(payload.word)
+            continue
+        existing.add(key)
+        new_word(user, vocab_list, payload)
+        created += 1
+    db.session.commit()
+    return created, skipped
 
 
 @vocabulary_bp.get('/lists')
@@ -141,7 +212,8 @@ def list_words(user, list_id):
     base_query = Word.query.filter_by(list_id=vocab_list.id)
     total = base_query.count()
     words = (
-        base_query.order_by(Word.created_at.asc(), Word.id.asc())
+        base_query.options(selectinload(Word.questions))
+        .order_by(Word.created_at.asc(), Word.id.asc())
         .offset(params.offset)
         .limit(params.limit)
         .all()
@@ -167,24 +239,7 @@ def create_word(user, list_id):
     if _duplicate_word(vocab_list.id, payload.word) is not None:
         return json_error('This word is already in the list', 409)
 
-    word = Word(
-        list_id=vocab_list.id,
-        word=payload.word,
-        definition=payload.definition or '',
-        example=payload.example or '',
-        is_favorite=payload.is_favorite,
-        is_learned=payload.is_learned,
-    )
-    review = Review(
-        user_id=user.id,
-        card=word,
-        ease=2.5,
-        interval=0,
-        repetitions=0,
-        due_date=utcnow(),
-    )
-    db.session.add(word)
-    db.session.add(review)
+    word, review = new_word(user, vocab_list, payload)
     try:
         db.session.commit()
     except IntegrityError:
@@ -192,6 +247,21 @@ def create_word(user, list_id):
         return json_error('This word is already in the list', 409)
 
     return jsonify(word=word.to_dict(review)), 201
+
+
+@vocabulary_bp.post('/lists/<int:list_id>/words/bulk')
+@login_required
+def create_words_bulk(user, list_id):
+    vocab_list = _owned_list(user, list_id)
+    if vocab_list is None:
+        return json_error('List not found', 404)
+
+    payload, err = parse_schema(BulkWordsRequest)
+    if err is not None:
+        return err
+
+    created, skipped = add_words_skipping_duplicates(user, vocab_list, payload.words)
+    return jsonify(created=created, skipped=skipped), 201
 
 
 @vocabulary_bp.get('/words/<int:word_id>')
@@ -218,15 +288,7 @@ def update_word(user, word_id):
     if 'word' in payload.model_fields_set:
         if _duplicate_word(word.list_id, payload.word, exclude_id=word.id) is not None:
             return json_error('This word is already in the list', 409)
-        word.word = payload.word
-    if 'definition' in payload.model_fields_set:
-        word.definition = payload.definition or ''
-    if 'example' in payload.model_fields_set:
-        word.example = payload.example or ''
-    if 'is_favorite' in payload.model_fields_set:
-        word.is_favorite = payload.is_favorite
-    if 'is_learned' in payload.model_fields_set:
-        word.is_learned = payload.is_learned
+    _apply_word_fields(word, payload, payload.model_fields_set)
 
     try:
         db.session.commit()
@@ -259,7 +321,8 @@ def list_all_words(user):
     base_query = Word.query.join(VocabList).filter(VocabList.user_id == user.id)
     total = base_query.count()
     words = (
-        base_query.order_by(Word.created_at.desc(), Word.id.desc())
+        base_query.options(selectinload(Word.questions))
+        .order_by(Word.created_at.desc(), Word.id.desc())
         .offset(params.offset)
         .limit(params.limit)
         .all()
@@ -269,6 +332,74 @@ def list_all_words(user):
         words=[word.to_dict(reviews.get(word.id)) for word in words],
         pagination=pagination_meta(total, params),
     )
+
+
+@vocabulary_bp.get('/quiz')
+@login_required
+def quiz(user):
+    """Multiple-choice quiz: saved (AI) questions first, then definition-matching ones.
+
+    Query: ``list_id`` (optional), ``limit`` (1-50, default 10).
+    """
+    try:
+        limit = max(1, min(50, int(request.args.get('limit', 10))))
+        list_id = request.args.get('list_id', type=int)
+    except ValueError:
+        return json_error('limit must be an integer', 400)
+
+    query = Word.query.join(VocabList).filter(VocabList.user_id == user.id)
+    if list_id is not None:
+        if _owned_list(user, list_id) is None:
+            return json_error('List not found', 404)
+        query = query.filter(Word.list_id == list_id)
+    words = query.options(selectinload(Word.questions)).all()
+
+    rng = random.Random()
+    rng.shuffle(words)
+    items = []
+    for word in words:
+        if word.questions:
+            q = rng.choice(word.questions)
+            items.append(
+                {
+                    'word_id': word.id,
+                    'word': word.word,
+                    'kind': 'saved',
+                    'question': q.question,
+                    'options': list(q.options),
+                    'answer_index': q.answer_index,
+                    'explanation': q.explanation or '',
+                }
+            )
+        if len(items) == limit:
+            break
+
+    # Fill with "pick the definition" questions using other words as distractors.
+    with_definition = [w for w in words if w.definition]
+    used = {item['word_id'] for item in items}
+    for word in with_definition:
+        if len(items) == limit:
+            break
+        if word.id in used:
+            continue
+        distractors = [w.definition for w in with_definition if w.id != word.id]
+        distractors = list(dict.fromkeys(d for d in distractors if d != word.definition))
+        if len(distractors) < 1:
+            continue
+        options = rng.sample(distractors, min(3, len(distractors))) + [word.definition]
+        rng.shuffle(options)
+        items.append(
+            {
+                'word_id': word.id,
+                'word': word.word,
+                'kind': 'definition',
+                'question': word.word,
+                'options': options,
+                'answer_index': options.index(word.definition),
+                'explanation': word.example or '',
+            }
+        )
+    return jsonify(questions=items)
 
 
 def _compute_streak(review_dates, today):
@@ -284,28 +415,17 @@ def _compute_streak(review_dates, today):
     return streak
 
 
-def _local_review_date_expr(tz_name: str, local_now: datetime):
-    if db.engine.dialect.name == 'postgresql':
-        return func.date(func.timezone(tz_name, func.timezone('UTC', ReviewLog.reviewed_at)))
-    offset_seconds = int((local_now.utcoffset() or timedelta(0)).total_seconds())
-    return func.date(ReviewLog.reviewed_at, f'{offset_seconds:+d} seconds')
-
-
 @vocabulary_bp.get('/stats')
 @login_required
 def user_stats(user):
-    requested_tz = request.args.get('tz')
-    if requested_tz is not None:
-        try:
-            tz_name = validate_timezone_name(requested_tz)
-        except ValueError as exc:
-            return json_error(str(exc), 400)
-    else:
-        tz_name = user.timezone or 'UTC'
+    try:
+        tz_name = resolve_timezone(user)
+    except ValueError as exc:
+        return json_error(str(exc), 400)
 
     now_utc = utcnow()
-    local_now = now_utc.replace(tzinfo=timezone.utc).astimezone(ZoneInfo(tz_name))
-    today = local_now.date()
+    now_local = local_now(tz_name)
+    today = now_local.date()
 
     list_count = (
         db.session.query(func.count(VocabList.id))
@@ -328,12 +448,22 @@ def user_stats(user):
 
     due_cards = (
         db.session.query(func.count(Review.id))
-        .filter(Review.user_id == user.id, Review.due_date <= now_utc)
+        .filter(
+            Review.user_id == user.id,
+            Review.due_date <= now_utc,
+            Review.last_reviewed.isnot(None),
+        )
+        .scalar()
+        or 0
+    )
+    new_cards = (
+        db.session.query(func.count(Review.id))
+        .filter(Review.user_id == user.id, Review.last_reviewed.is_(None))
         .scalar()
         or 0
     )
 
-    day_expr = _local_review_date_expr(tz_name, local_now)
+    day_expr = local_date_expr(ReviewLog.reviewed_at, tz_name, now_local)
     daily_rows = (
         db.session.query(
             day_expr.label('day'),
@@ -350,14 +480,11 @@ def user_stats(user):
     total_logs = 0
     passed_logs = 0
     for day_val, count_val, passed_val in daily_rows:
-        parsed_day = (
-            day_val if isinstance(day_val, date) else date.fromisoformat(str(day_val))
-        )
+        parsed_day = as_date(day_val)
         count_int = int(count_val or 0)
-        passed_int = int(passed_val or 0)
         reviewed_dates.add(parsed_day)
         total_logs += count_int
-        passed_logs += passed_int
+        passed_logs += int(passed_val or 0)
         if parsed_day == today:
             reviewed_today = count_int
 
@@ -370,6 +497,7 @@ def user_stats(user):
             'learned_words': learned_words,
             'favorite_words': favorite_words,
             'due_cards': int(due_cards),
+            'new_cards': int(new_cards),
             'reviewed_today': reviewed_today,
             'accuracy_rate': accuracy_rate,
             'days_active': len(reviewed_dates),
