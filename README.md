@@ -1,54 +1,142 @@
 # LexiGenius
 
-A vocabulary learning app: build word lists, review them with spaced repetition (an Anki-style SM-2 schedule),
-and let an LLM generate definitions and example sentences for new words.
+Ứng dụng học từ vựng tiếng Anh với lặp lại ngắt quãng (SM-2) và tạo bộ học tập bằng AI.
 
-> **Status: work in progress.** The React frontend is complete and builds. The Flask backend is still a skeleton:
-> the API below is the contract the frontend already calls, and it is being implemented.
+- **Backend**: Flask, Flask-SQLAlchemy, Flask-Migrate, Flask-JWT-Extended, PostgreSQL (hoặc SQLite cho local/test)
+- **Frontend**: React 19, Vite 7, Tailwind CSS v4
 
-**Stack:** React 19 · Vite 7 · Tailwind CSS 4 · React Router · Flask · SQLAlchemy · PostgreSQL · Docker
+---
 
-## Run the frontend
+## 1. Chạy bằng Docker
 
-Requirements: Node.js 20+.
-
-```bash
-cd frontend
-npm install
-npm run dev        # http://localhost:5173, proxies /api to http://127.0.0.1:5002
-```
-
-## Run the backend
-
-Requirements: Python 3.11+ (or Docker).
+Yêu cầu: Docker & Docker Compose.
 
 ```bash
 cp .env.example .env
-python -m venv venv && venv/Scripts/activate   # macOS/Linux: source venv/bin/activate
-pip install -r backend/requirements.txt
-flask --app run run --port 5002
+docker compose up --build
 ```
 
-With Docker, `docker compose -f docker/docker-compose.yml up` starts the API and PostgreSQL together.
+- Frontend: http://localhost:5173
+- Backend API: http://localhost:5002
+- PostgreSQL: `localhost:5432`
 
-## API contract
+### Chế độ debug (với `debugpy`)
 
-All routes are under `/api` and use a `Bearer` token after login.
-
-| Area | Endpoints |
-| --- | --- |
-| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
-| Lists | `GET/POST /vocabulary/lists`, `DELETE /vocabulary/lists/:id` |
-| Words | `GET /vocabulary/words`, `GET/POST /vocabulary/lists/:id/words`, `PUT/DELETE /vocabulary/words/:id` |
-| Stats | `GET /vocabulary/stats` |
-| Review | `GET /review/due`, `POST /review/:id` with `{ "quality": 0-5 }` |
-| AI | `POST /ai/generate` with `{ "word": "..." }` |
-
-## Project structure
-
+```bash
+docker compose --profile debug up --build
 ```
-frontend/   React app: pages for home, vocabulary lists, flashcards, login and sign-up
-backend/    Flask app factory, models, routes (auth, vocabulary, ai_tools) and services
-            (anki_algorithm, llm_service)
-docker/     Dockerfile and Compose files for the API and PostgreSQL
+
+Service `backend-debug` chạy Flask kèm `debugpy` trên cổng `5678` (API trên `5003`).
+
+---
+
+## 2. Chạy Local (không dùng Docker)
+
+### Backend
+
+Yêu cầu: Python 3.12+ (khuyến nghị tạo virtual environment).
+
+```bash
+python -m venv venv
+# Windows (PowerShell):
+.\venv\Scripts\Activate.ps1
+# macOS/Linux:
+# source venv/bin/activate
+
+pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+cp .env.example .env
+python run.py
+```
+
+Backend chạy tại `http://127.0.0.1:5002`.
+
+> Lưu ý: Mặc định `DATABASE_URL` trong `.env.example` trỏ tới PostgreSQL local (`postgresql://postgres:postgres@localhost:5432/lexigenius_db`). Bạn có thể dùng PostgreSQL hoặc đổi sang SQLite (ví dụ `sqlite:///backend/db.sqlite3`).
+
+### Frontend
+
+Yêu cầu: Node.js 22+.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Frontend chạy tại `http://localhost:5173` và tự proxy `/api/*` sang `http://127.0.0.1:5002`.
+
+---
+
+## 3. Biến môi trường
+
+| Biến | Mặc định | Mô tả |
+| --- | --- | --- |
+| `APP_ENV` | `development` | Môi trường chạy (`development` hoặc `production`). Khi là `production`, `SECRET_KEY` và `JWT_SECRET_KEY` không được để giá trị dev mặc định. |
+| `SECRET_KEY` | `dev-only-not-for-production-use-key` | Secret key của Flask. |
+| `JWT_SECRET_KEY` | Giá trị `SECRET_KEY` | Secret key dùng ký JWT access token. |
+| `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/lexigenius_db` | Chuỗi kết nối database (PostgreSQL hoặc SQLite). |
+| `OPENAI_API_KEY` | *(trống)* | API key cho tính năng tạo bộ học tập AI (`/api/ai/generate`). |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Base URL tương thích OpenAI API. |
+| `OPENAI_MODEL` | `gpt-4o-mini` | Tên model LLM sử dụng. |
+| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Danh sách origin được phép gọi `/api/*`, phân tách bởi dấu phẩy. |
+| `VITE_API_TARGET` | `http://127.0.0.1:5002` | URL backend mà Vite dev server proxy `/api` tới (trong Docker là `http://backend:5002`). |
+| `VITE_OPEN` | `true` | Đặt `false` để tắt tự động mở trình duyệt khi chạy `vite`. |
+
+---
+
+## 4. Sơ đồ API
+
+```text
+/api
+├── GET    /health                      Kiểm tra trạng thái server
+│
+├── /auth
+│   ├── POST   /register                Đăng ký tài khoản (trả về JWT + user)
+│   ├── POST   /login                   Đăng nhập (trả về JWT + user)
+│   └── GET    /me                      Lấy thông tin user hiện tại [JWT]
+│
+├── /vocabulary
+│   ├── GET    /lists                   Danh sách bộ từ vựng của user [JWT]
+│   ├── POST   /lists                   Tạo bộ từ vựng mới [JWT]
+│   ├── GET    /lists/<id>              Chi tiết một bộ từ vựng [JWT]
+│   ├── PUT    /lists/<id>              Cập nhật bộ từ vựng [JWT]
+│   ├── DELETE /lists/<id>              Xóa bộ từ vựng [JWT]
+│   ├── GET    /lists/<id>/words        Danh sách từ trong bộ [JWT]
+│   ├── POST   /lists/<id>/words        Thêm từ mới vào bộ [JWT]
+│   ├── GET    /words                   Tất cả từ vựng của user [JWT]
+│   ├── GET    /words/<id>              Chi tiết một từ [JWT]
+│   ├── PUT    /words/<id>              Cập nhật từ (word, definition, example, is_favorite, is_learned) [JWT]
+│   ├── DELETE /words/<id>              Xóa từ [JWT]
+│   └── GET    /stats                   Thống kê học tập & streak [JWT]
+│
+├── /review
+│   ├── GET    /due                     Danh sách thẻ đến hạn ôn tập [JWT]
+│   └── POST   /<review_id>             Chấm điểm ôn tập SM-2 (quality: 0..5) [JWT]
+│
+└── /ai
+    └── POST   /generate                Tạo định nghĩa & ví dụ cho từ vựng bằng AI [JWT]
+```
+
+Các endpoint đánh dấu `[JWT]` yêu cầu header `Authorization: Bearer <access_token>`.
+
+---
+
+## 5. Kiểm thử & Lint
+
+```bash
+# Backend
+ruff check backend
+pytest backend/tests
+
+# Frontend
+cd frontend
+npm run lint
+npm run build
+```
+
+### Cập nhật lockfile Python (khi thay đổi `requirements.in` / `requirements-dev.in`)
+
+```bash
+cd backend
+uv pip compile requirements.in --python-version 3.12 -o requirements.txt
+uv pip compile requirements-dev.in --python-version 3.12 -o requirements-dev.txt
 ```

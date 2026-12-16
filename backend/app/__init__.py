@@ -6,7 +6,7 @@ from flask_cors import CORS
 from flask_migrate import upgrade
 from sqlalchemy.exc import OperationalError
 
-from .config import BASE_DIR, Config, DEV_SECRET_PLACEHOLDERS, normalize_database_url
+from .config import BASE_DIR, DEV_SECRET_PLACEHOLDERS, Config, normalize_database_url
 from .extensions import db, jwt, migrate
 
 
