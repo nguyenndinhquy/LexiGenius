@@ -12,4 +12,4 @@ COPY . .
 
 EXPOSE 5002
 
-CMD ["gunicorn", "--bind", "0.0.0.0:5002", "--workers", "1", "--timeout", "120", "wsgi:app"]
+CMD ["sh", "-c", "flask --app wsgi:app db upgrade && gunicorn --worker-class gthread --workers 2 --threads 4 --bind 0.0.0.0:5002 --timeout 120 wsgi:app"]

@@ -7,3 +7,8 @@ bcrypt
 python-dotenv
 gunicorn
 psycopg2-binary
+pydantic
+tzdata
+Flask-Limiter
+flask-talisman
+

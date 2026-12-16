@@ -26,6 +26,8 @@ def app():
         JWT_SECRET_KEY = 'test-secret-key-at-least-32-bytes-long!'
 
     flask_app = create_app(TestConfig)
+    with flask_app.app_context():
+        db.create_all()
     yield flask_app
 
     with flask_app.app_context():

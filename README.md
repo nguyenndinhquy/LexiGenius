@@ -45,6 +45,7 @@ python -m venv venv
 
 pip install -r backend/requirements.txt -r backend/requirements-dev.txt
 cp .env.example .env
+flask --app backend/wsgi.py db upgrade
 python run.py
 ```
 
@@ -92,7 +93,8 @@ Frontend chạy tại `http://localhost:5173` và tự proxy `/api/*` sang `http
 ├── /auth
 │   ├── POST   /register                Đăng ký tài khoản (trả về JWT + user)
 │   ├── POST   /login                   Đăng nhập (trả về JWT + user)
-│   └── GET    /me                      Lấy thông tin user hiện tại [JWT]
+│   ├── GET    /me                      Lấy thông tin user hiện tại [JWT]
+│   └── PUT    /me                      Cập nhật múi giờ user (timezone) [JWT]
 │
 ├── /vocabulary
 │   ├── GET    /lists                   Danh sách bộ từ vựng của user [JWT]

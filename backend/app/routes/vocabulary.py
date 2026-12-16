@@ -1,12 +1,21 @@
-from datetime import timedelta
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
+from sqlalchemy import case, func
 from sqlalchemy.exc import IntegrityError
 
 from ..clock import utcnow
 from ..extensions import db
-from ..http import json_error, read_json
+from ..http import json_error, pagination_meta, parse_pagination, parse_schema
 from ..models import Review, ReviewLog, VocabList, Word
+from ..schemas import (
+    VocabListCreateRequest,
+    VocabListUpdateRequest,
+    WordCreateRequest,
+    WordUpdateRequest,
+    validate_timezone_name,
+)
 from .auth import login_required
 
 vocabulary_bp = Blueprint('vocabulary', __name__)
@@ -40,64 +49,42 @@ def _reviews_by_word(user, words):
 def _duplicate_word(list_id, term, exclude_id=None):
     query = Word.query.filter(
         Word.list_id == list_id,
-        db.func.lower(Word.word) == term.lower(),
+        func.lower(Word.word) == term.lower(),
     )
     if exclude_id is not None:
         query = query.filter(Word.id != exclude_id)
     return query.first()
 
 
-def _read_term(data):
-    term = data.get('word')
-    if not isinstance(term, str):
-        return None
-    term = term.strip()
-    if not term or len(term) > 200:
-        return None
-    return term
-
-
-def _read_optional_text(data, field, limit):
-    if field not in data or data[field] is None:
-        return ''
-    value = data[field]
-    if not isinstance(value, str):
-        return None
-    value = value.strip()
-    if len(value) > limit:
-        return None
-    return value
-
-
 @vocabulary_bp.get('/lists')
 @login_required
 def list_lists(user):
-    lists = (
-        VocabList.query.filter_by(user_id=user.id)
+    rows = (
+        db.session.query(VocabList, func.count(Word.id).label('word_count'))
+        .outerjoin(Word, Word.list_id == VocabList.id)
+        .filter(VocabList.user_id == user.id)
+        .group_by(VocabList.id)
         .order_by(VocabList.created_at.desc())
         .all()
     )
-    return jsonify(lists=[item.to_dict() for item in lists])
+    return jsonify(lists=[item.to_dict(word_count=count) for item, count in rows])
 
 
 @vocabulary_bp.post('/lists')
 @login_required
 def create_list(user):
-    data = read_json()
-    if data is None:
-        return json_error('JSON object is required', 400)
+    payload, err = parse_schema(VocabListCreateRequest)
+    if err is not None:
+        return err
 
-    name = data.get('name')
-    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 120:
-        return json_error('List name is required', 400)
-    description = _read_optional_text(data, 'description', 2000)
-    if description is None:
-        return json_error('Description is too long', 400)
-
-    vocab_list = VocabList(user_id=user.id, name=name.strip(), description=description)
+    vocab_list = VocabList(
+        user_id=user.id,
+        name=payload.name,
+        description=payload.description or '',
+    )
     db.session.add(vocab_list)
     db.session.commit()
-    return jsonify(list=vocab_list.to_dict()), 201
+    return jsonify(list=vocab_list.to_dict(word_count=0)), 201
 
 
 @vocabulary_bp.get('/lists/<int:list_id>')
@@ -116,22 +103,14 @@ def update_list(user, list_id):
     if vocab_list is None:
         return json_error('List not found', 404)
 
-    data = read_json()
-    if data is None:
-        return json_error('JSON object is required', 400)
-    if 'name' not in data and 'description' not in data:
-        return json_error('Nothing to update', 400)
+    payload, err = parse_schema(VocabListUpdateRequest)
+    if err is not None:
+        return err
 
-    if 'name' in data:
-        name = data.get('name')
-        if not isinstance(name, str) or not name.strip() or len(name.strip()) > 120:
-            return json_error('List name is required', 400)
-        vocab_list.name = name.strip()
-    if 'description' in data:
-        description = _read_optional_text(data, 'description', 2000)
-        if description is None:
-            return json_error('Description is too long', 400)
-        vocab_list.description = description
+    if 'name' in payload.model_fields_set:
+        vocab_list.name = payload.name
+    if 'description' in payload.model_fields_set:
+        vocab_list.description = payload.description or ''
 
     db.session.commit()
     return jsonify(list=vocab_list.to_dict())
@@ -154,13 +133,24 @@ def list_words(user, list_id):
     vocab_list = _owned_list(user, list_id)
     if vocab_list is None:
         return json_error('List not found', 404)
+
+    params, err = parse_pagination()
+    if err is not None:
+        return err
+
+    base_query = Word.query.filter_by(list_id=vocab_list.id)
+    total = base_query.count()
     words = (
-        Word.query.filter_by(list_id=vocab_list.id)
-        .order_by(Word.created_at.asc())
+        base_query.order_by(Word.created_at.asc(), Word.id.asc())
+        .offset(params.offset)
+        .limit(params.limit)
         .all()
     )
     reviews = _reviews_by_word(user, words)
-    return jsonify(words=[word.to_dict(reviews.get(word.id)) for word in words])
+    return jsonify(
+        words=[word.to_dict(reviews.get(word.id)) for word in words],
+        pagination=pagination_meta(total, params),
+    )
 
 
 @vocabulary_bp.post('/lists/<int:list_id>/words')
@@ -170,31 +160,20 @@ def create_word(user, list_id):
     if vocab_list is None:
         return json_error('List not found', 404)
 
-    data = read_json()
-    if data is None:
-        return json_error('JSON object is required', 400)
-    term = _read_term(data)
-    if term is None:
-        return json_error('Word is required', 400)
-    definition = _read_optional_text(data, 'definition', 5000)
-    example = _read_optional_text(data, 'example', 5000)
-    if definition is None or example is None:
-        return json_error('Definition or example is too long', 400)
-    if _duplicate_word(vocab_list.id, term) is not None:
-        return json_error('This word is already in the list', 409)
+    payload, err = parse_schema(WordCreateRequest)
+    if err is not None:
+        return err
 
-    is_favorite = data.get('is_favorite', False)
-    is_learned = data.get('is_learned', False)
-    if not isinstance(is_favorite, bool) or not isinstance(is_learned, bool):
-        return json_error('is_favorite and is_learned must be booleans', 400)
+    if _duplicate_word(vocab_list.id, payload.word) is not None:
+        return json_error('This word is already in the list', 409)
 
     word = Word(
         list_id=vocab_list.id,
-        word=term,
-        definition=definition,
-        example=example,
-        is_favorite=is_favorite,
-        is_learned=is_learned,
+        word=payload.word,
+        definition=payload.definition or '',
+        example=payload.example or '',
+        is_favorite=payload.is_favorite,
+        is_learned=payload.is_learned,
     )
     review = Review(
         user_id=user.id,
@@ -232,40 +211,22 @@ def update_word(user, word_id):
     if word is None:
         return json_error('Word not found', 404)
 
-    data = read_json()
-    if data is None:
-        return json_error('JSON object is required', 400)
-    if not any(
-        field in data
-        for field in ('word', 'definition', 'example', 'is_favorite', 'is_learned')
-    ):
-        return json_error('Nothing to update', 400)
+    payload, err = parse_schema(WordUpdateRequest)
+    if err is not None:
+        return err
 
-    if 'word' in data:
-        term = _read_term(data)
-        if term is None:
-            return json_error('Word is required', 400)
-        if _duplicate_word(word.list_id, term, exclude_id=word.id) is not None:
+    if 'word' in payload.model_fields_set:
+        if _duplicate_word(word.list_id, payload.word, exclude_id=word.id) is not None:
             return json_error('This word is already in the list', 409)
-        word.word = term
-    if 'definition' in data:
-        definition = _read_optional_text(data, 'definition', 5000)
-        if definition is None:
-            return json_error('Definition is too long', 400)
-        word.definition = definition
-    if 'example' in data:
-        example = _read_optional_text(data, 'example', 5000)
-        if example is None:
-            return json_error('Example is too long', 400)
-        word.example = example
-    if 'is_favorite' in data:
-        if not isinstance(data['is_favorite'], bool):
-            return json_error('is_favorite must be a boolean', 400)
-        word.is_favorite = data['is_favorite']
-    if 'is_learned' in data:
-        if not isinstance(data['is_learned'], bool):
-            return json_error('is_learned must be a boolean', 400)
-        word.is_learned = data['is_learned']
+        word.word = payload.word
+    if 'definition' in payload.model_fields_set:
+        word.definition = payload.definition or ''
+    if 'example' in payload.model_fields_set:
+        word.example = payload.example or ''
+    if 'is_favorite' in payload.model_fields_set:
+        word.is_favorite = payload.is_favorite
+    if 'is_learned' in payload.model_fields_set:
+        word.is_learned = payload.is_learned
 
     try:
         db.session.commit()
@@ -291,14 +252,23 @@ def delete_word(user, word_id):
 @vocabulary_bp.get('/words')
 @login_required
 def list_all_words(user):
+    params, err = parse_pagination()
+    if err is not None:
+        return err
+
+    base_query = Word.query.join(VocabList).filter(VocabList.user_id == user.id)
+    total = base_query.count()
     words = (
-        Word.query.join(VocabList)
-        .filter(VocabList.user_id == user.id)
-        .order_by(Word.created_at.desc())
+        base_query.order_by(Word.created_at.desc(), Word.id.desc())
+        .offset(params.offset)
+        .limit(params.limit)
         .all()
     )
     reviews = _reviews_by_word(user, words)
-    return jsonify(words=[word.to_dict(reviews.get(word.id)) for word in words])
+    return jsonify(
+        words=[word.to_dict(reviews.get(word.id)) for word in words],
+        pagination=pagination_meta(total, params),
+    )
 
 
 def _compute_streak(review_dates, today):
@@ -314,41 +284,96 @@ def _compute_streak(review_dates, today):
     return streak
 
 
+def _local_review_date_expr(tz_name: str, local_now: datetime):
+    if db.engine.dialect.name == 'postgresql':
+        return func.date(func.timezone(tz_name, func.timezone('UTC', ReviewLog.reviewed_at)))
+    offset_seconds = int((local_now.utcoffset() or timedelta(0)).total_seconds())
+    return func.date(ReviewLog.reviewed_at, f'{offset_seconds:+d} seconds')
+
+
 @vocabulary_bp.get('/stats')
 @login_required
 def user_stats(user):
-    now = utcnow()
-    today = now.date()
+    requested_tz = request.args.get('tz')
+    if requested_tz is not None:
+        try:
+            tz_name = validate_timezone_name(requested_tz)
+        except ValueError as exc:
+            return json_error(str(exc), 400)
+    else:
+        tz_name = user.timezone or 'UTC'
 
-    list_count = VocabList.query.filter_by(user_id=user.id).count()
-    words = (
-        Word.query.join(VocabList)
+    now_utc = utcnow()
+    local_now = now_utc.replace(tzinfo=timezone.utc).astimezone(ZoneInfo(tz_name))
+    today = local_now.date()
+
+    list_count = (
+        db.session.query(func.count(VocabList.id))
         .filter(VocabList.user_id == user.id)
+        .scalar()
+        or 0
+    )
+
+    word_agg = (
+        db.session.query(
+            func.count(Word.id),
+            func.coalesce(func.sum(case((Word.is_learned.is_(True), 1), else_=0)), 0),
+            func.coalesce(func.sum(case((Word.is_favorite.is_(True), 1), else_=0)), 0),
+        )
+        .join(VocabList, Word.list_id == VocabList.id)
+        .filter(VocabList.user_id == user.id)
+        .one()
+    )
+    total_words, learned_words, favorite_words = (int(v or 0) for v in word_agg)
+
+    due_cards = (
+        db.session.query(func.count(Review.id))
+        .filter(Review.user_id == user.id, Review.due_date <= now_utc)
+        .scalar()
+        or 0
+    )
+
+    day_expr = _local_review_date_expr(tz_name, local_now)
+    daily_rows = (
+        db.session.query(
+            day_expr.label('day'),
+            func.count(ReviewLog.id),
+            func.coalesce(func.sum(case((ReviewLog.passed.is_(True), 1), else_=0)), 0),
+        )
+        .filter(ReviewLog.user_id == user.id)
+        .group_by(day_expr)
         .all()
     )
-    total_words = len(words)
-    learned_words = sum(1 for w in words if w.is_learned)
-    favorite_words = sum(1 for w in words if w.is_favorite)
 
-    reviews = Review.query.filter_by(user_id=user.id).all()
-    due_cards = sum(1 for r in reviews if r.due_date <= now)
+    reviewed_dates = set()
+    reviewed_today = 0
+    total_logs = 0
+    passed_logs = 0
+    for day_val, count_val, passed_val in daily_rows:
+        parsed_day = (
+            day_val if isinstance(day_val, date) else date.fromisoformat(str(day_val))
+        )
+        count_int = int(count_val or 0)
+        passed_int = int(passed_val or 0)
+        reviewed_dates.add(parsed_day)
+        total_logs += count_int
+        passed_logs += passed_int
+        if parsed_day == today:
+            reviewed_today = count_int
 
-    logs = ReviewLog.query.filter_by(user_id=user.id).all()
-    reviewed_dates = {log.reviewed_at.date() for log in logs}
-    reviewed_today = sum(1 for log in logs if log.reviewed_at.date() == today)
-    passed = sum(1 for log in logs if log.passed)
-    accuracy_rate = round((passed / len(logs)) * 100) if logs else 0
+    accuracy_rate = round((passed_logs / total_logs) * 100) if total_logs else 0
 
     return jsonify(
         stats={
-            'list_count': list_count,
+            'list_count': int(list_count),
             'total_words': total_words,
             'learned_words': learned_words,
             'favorite_words': favorite_words,
-            'due_cards': due_cards,
+            'due_cards': int(due_cards),
             'reviewed_today': reviewed_today,
             'accuracy_rate': accuracy_rate,
             'days_active': len(reviewed_dates),
             'streak_days': _compute_streak(reviewed_dates, today),
+            'timezone': tz_name,
         }
     )

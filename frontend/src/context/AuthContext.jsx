@@ -1,14 +1,18 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { authApi, clearToken, getToken, setToken } from '../api';
+import { authApi } from '../api';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(() => Boolean(getToken()));
+  const [loading, setLoading] = useState(true);
 
-  const logout = useCallback(() => {
-    clearToken();
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // Clear local state even if the server call fails.
+    }
     setUser(null);
   }, []);
 
@@ -21,12 +25,6 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-
     let cancelled = false;
     authApi
       .me()
@@ -37,7 +35,6 @@ export const AuthProvider = ({ children }) => {
       })
       .catch(() => {
         if (!cancelled) {
-          clearToken();
           setUser(null);
         }
       })
@@ -54,14 +51,12 @@ export const AuthProvider = ({ children }) => {
 
   const login = useCallback(async ({ email, password }) => {
     const data = await authApi.login({ email, password });
-    setToken(data.access_token);
     setUser(data.user);
     return data.user;
   }, []);
 
   const register = useCallback(async ({ email, password }) => {
     const data = await authApi.register({ email, password });
-    setToken(data.access_token);
     setUser(data.user);
     return data.user;
   }, []);

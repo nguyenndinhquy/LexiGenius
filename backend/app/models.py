@@ -1,5 +1,5 @@
 import bcrypt
-from sqlalchemy import UniqueConstraint
+from sqlalchemy import Index, UniqueConstraint, func
 
 from .clock import iso_utc, utcnow
 from .extensions import db
@@ -11,6 +11,8 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(255), unique=True, nullable=False, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
+    is_verified = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    timezone = db.Column(db.String(64), nullable=False, default='UTC', server_default='UTC')
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     lists = db.relationship(
@@ -43,6 +45,8 @@ class User(db.Model):
         return {
             'id': self.id,
             'email': self.email,
+            'is_verified': bool(self.is_verified),
+            'timezone': self.timezone or 'UTC',
             'created_at': iso_utc(self.created_at),
         }
 
@@ -68,12 +72,19 @@ class VocabList(db.Model):
         cascade='all, delete-orphan',
     )
 
-    def to_dict(self):
+    def to_dict(self, word_count=None):
+        if word_count is None:
+            word_count = (
+                db.session.query(func.count(Word.id))
+                .filter(Word.list_id == self.id)
+                .scalar()
+                or 0
+            )
         return {
             'id': self.id,
             'name': self.name,
             'description': self.description or '',
-            'word_count': len(self.words),
+            'word_count': int(word_count),
             'created_at': iso_utc(self.created_at),
         }
 
@@ -94,6 +105,10 @@ class Word(db.Model):
     is_favorite = db.Column(db.Boolean, nullable=False, default=False)
     is_learned = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    __table_args__ = (
+        Index('ix_words_lower_word', func.lower(word)),
+    )
 
     vocab_list = db.relationship('VocabList', back_populates='words')
     reviews = db.relationship(
@@ -122,6 +137,7 @@ class Review(db.Model):
     __tablename__ = 'reviews'
     __table_args__ = (
         UniqueConstraint('user_id', 'word_id', name='uq_review_user_word'),
+        Index('ix_reviews_user_due_date', 'user_id', 'due_date'),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -184,3 +200,38 @@ class ReviewLog(db.Model):
     quality = db.Column(db.Integer, nullable=False)
     passed = db.Column(db.Boolean, nullable=False)
     reviewed_at = db.Column(db.DateTime, nullable=False, default=utcnow, index=True)
+
+
+class TokenBlocklist(db.Model):
+    __tablename__ = 'token_blocklist'
+
+    id = db.Column(db.Integer, primary_key=True)
+    jti = db.Column(db.String(64), nullable=False, unique=True, index=True)
+    token_type = db.Column(db.String(16), nullable=False)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=True,
+        index=True,
+    )
+    revoked_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    expires_at = db.Column(db.DateTime, nullable=True, index=True)
+
+
+class AccountToken(db.Model):
+    __tablename__ = 'account_tokens'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey('users.id', ondelete='CASCADE'),
+        nullable=False,
+        index=True,
+    )
+    token_hash = db.Column(db.String(64), nullable=False, unique=True, index=True)
+    purpose = db.Column(db.String(32), nullable=False, index=True)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    used_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    user = db.relationship('User')

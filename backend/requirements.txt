@@ -2,22 +2,29 @@
 #    uv pip compile requirements.in --python-version 3.12 -o requirements.txt
 alembic==1.20.1
     # via flask-migrate
+annotated-types==0.8.0
+    # via pydantic
 bcrypt==5.1.0
     # via -r requirements.in
 blinker==1.9.0
     # via flask
 click==8.5.1
     # via flask
+deprecated==3.0.1
+    # via limits
 flask==3.1.3
     # via
     #   -r requirements.in
     #   flask-cors
     #   flask-jwt-extended
+    #   flask-limiter
     #   flask-migrate
     #   flask-sqlalchemy
 flask-cors==6.0.5
     # via -r requirements.in
 flask-jwt-extended==4.7.4
+    # via -r requirements.in
+flask-limiter==4.1.1
     # via -r requirements.in
 flask-migrate==4.1.0
     # via -r requirements.in
@@ -25,12 +32,16 @@ flask-sqlalchemy==3.1.1
     # via
     #   -r requirements.in
     #   flask-migrate
+flask-talisman==1.1.0
+    # via -r requirements.in
 gunicorn==27.0.1
     # via -r requirements.in
 itsdangerous==2.2.0
     # via flask
 jinja2==3.1.6
     # via flask
+limits==5.8.0
+    # via flask-limiter
 mako==1.4.3
     # via alembic
 markupsafe==3.0.4
@@ -39,8 +50,16 @@ markupsafe==3.0.4
     #   jinja2
     #   mako
     #   werkzeug
+ordered-set==4.1.0
+    # via flask-limiter
+packaging==26.4
+    # via limits
 psycopg2-binary==2.9.13
     # via -r requirements.in
+pydantic==2.14.4
+    # via -r requirements.in
+pydantic-core==2.50.5
+    # via pydantic
 pyjwt==2.15.1
     # via flask-jwt-extended
 python-dotenv==1.2.4
@@ -52,9 +71,20 @@ sqlalchemy==2.1.10
 typing-extensions==4.16.0
     # via
     #   alembic
+    #   flask-limiter
+    #   limits
+    #   pydantic
+    #   pydantic-core
     #   sqlalchemy
+    #   typing-inspection
+typing-inspection==0.4.5
+    # via pydantic
+tzdata==2026.6
+    # via -r requirements.in
 werkzeug==3.1.9
     # via
     #   flask
     #   flask-cors
     #   flask-jwt-extended
+wrapt==2.5.2
+    # via deprecated

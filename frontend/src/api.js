@@ -1,30 +1,26 @@
-const TOKEN_KEY = 'lexigenius_token';
+// Auth tokens live in httpOnly cookies set by the server; JS never touches them.
+let refreshPromise = null;
 
-export function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
-}
-
-export function setToken(token) {
-  if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
-  } else {
-    localStorage.removeItem(TOKEN_KEY);
+function refreshSession() {
+  if (!refreshPromise) {
+    refreshPromise = fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null;
+      });
   }
+  return refreshPromise;
 }
 
-export function clearToken() {
-  localStorage.removeItem(TOKEN_KEY);
-}
+const NO_REFRESH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
 
-async function request(path, options = {}) {
+async function request(path, options = {}, retried = false) {
   const { method = 'GET', body, headers = {} } = options;
-  const url = path.startsWith('/api') ? path : `/api${path.startsWith('/') ? path : `/${path}`}`;
-  const token = getToken();
+  const apiPath = path.startsWith('/') ? path : `/${path}`;
+  const url = path.startsWith('/api') ? path : `/api${apiPath}`;
 
   const finalHeaders = { ...headers };
-  if (token) {
-    finalHeaders.Authorization = `Bearer ${token}`;
-  }
   if (body !== undefined) {
     finalHeaders['Content-Type'] = 'application/json';
   }
@@ -33,10 +29,17 @@ async function request(path, options = {}) {
     method,
     headers: finalHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    credentials: 'same-origin',
   });
 
   if (response.status === 204) {
     return null;
+  }
+
+  if (response.status === 401 && !retried && !NO_REFRESH_PATHS.includes(apiPath)) {
+    if (await refreshSession()) {
+      return request(path, options, true);
+    }
   }
 
   let data = null;
@@ -46,8 +49,7 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
-    if (response.status === 401 && token) {
-      clearToken();
+    if (response.status === 401 && !NO_REFRESH_PATHS.includes(apiPath)) {
       window.dispatchEvent(new CustomEvent('lexi:unauthorized'));
     }
     const message = data?.error || data?.msg || `Request failed (${response.status})`;
@@ -63,6 +65,13 @@ export const authApi = {
   login: (credentials) => request('/auth/login', { method: 'POST', body: credentials }),
   register: (credentials) => request('/auth/register', { method: 'POST', body: credentials }),
   me: () => request('/auth/me'),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+  changePassword: (payload) => request('/auth/change-password', { method: 'POST', body: payload }),
+  forgotPassword: (email) => request('/auth/forgot-password', { method: 'POST', body: { email } }),
+  resetPassword: (payload) => request('/auth/reset-password', { method: 'POST', body: payload }),
+  verifyEmail: (token) => request('/auth/verify-email', { method: 'POST', body: { token } }),
+  resendVerification: (email) =>
+    request('/auth/resend-verification', { method: 'POST', body: { email } }),
 };
 
 export const vocabularyApi = {
