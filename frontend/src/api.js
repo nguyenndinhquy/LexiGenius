@@ -15,25 +15,59 @@ function refreshSession() {
 
 const NO_REFRESH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
 
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+export function browserTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  } catch {
+    return '';
+  }
+}
+
+function withQuery(path, params) {
+  if (!params) return path;
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+  });
+  const qs = search.toString();
+  return qs ? `${path}${path.includes('?') ? '&' : '?'}${qs}` : path;
+}
+
+/**
+ * options: method, body (JSON), formData (multipart), params (query), raw (return Response)
+ */
 async function request(path, options = {}, retried = false) {
-  const { method = 'GET', body, headers = {} } = options;
+  const { method = 'GET', body, formData, params, raw = false, headers = {} } = options;
   const apiPath = path.startsWith('/') ? path : `/${path}`;
-  const url = path.startsWith('/api') ? path : `/api${apiPath}`;
+  const url = withQuery(path.startsWith('/api') ? path : `/api${apiPath}`, params);
 
   const finalHeaders = { ...headers };
-  if (body !== undefined) {
+  let payload;
+  if (formData !== undefined) {
+    payload = formData;
+  } else if (body !== undefined) {
     finalHeaders['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
   }
 
-  const response = await fetch(url, {
-    method,
-    headers: finalHeaders,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    credentials: 'same-origin',
-  });
-
-  if (response.status === 204) {
-    return null;
+  let response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers: finalHeaders,
+      body: payload,
+      credentials: 'same-origin',
+    });
+  } catch {
+    throw new ApiError('network', 0);
   }
 
   if (response.status === 401 && !retried && !NO_REFRESH_PATHS.includes(apiPath)) {
@@ -41,6 +75,9 @@ async function request(path, options = {}, retried = false) {
       return request(path, options, true);
     }
   }
+
+  if (response.ok && raw) return response;
+  if (response.status === 204) return null;
 
   let data = null;
   const contentType = response.headers.get('content-type') || '';
@@ -53,9 +90,7 @@ async function request(path, options = {}, retried = false) {
       window.dispatchEvent(new CustomEvent('lexi:unauthorized'));
     }
     const message = data?.error || data?.msg || `Request failed (${response.status})`;
-    const error = new Error(message);
-    error.status = response.status;
-    throw error;
+    throw new ApiError(message, response.status);
   }
 
   return data;
@@ -65,6 +100,7 @@ export const authApi = {
   login: (credentials) => request('/auth/login', { method: 'POST', body: credentials }),
   register: (credentials) => request('/auth/register', { method: 'POST', body: credentials }),
   me: () => request('/auth/me'),
+  updateMe: (payload) => request('/auth/me', { method: 'PATCH', body: payload }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   changePassword: (payload) => request('/auth/change-password', { method: 'POST', body: payload }),
   forgotPassword: (email) => request('/auth/forgot-password', { method: 'POST', body: { email } }),
@@ -78,24 +114,40 @@ export const vocabularyApi = {
   getLists: () => request('/vocabulary/lists'),
   createList: (payload) => request('/vocabulary/lists', { method: 'POST', body: payload }),
   deleteList: (listId) => request(`/vocabulary/lists/${listId}`, { method: 'DELETE' }),
-  getAllWords: () => request('/vocabulary/words'),
-  getListWords: (listId) => request(`/vocabulary/lists/${listId}/words`),
+  getAllWords: (params) => request('/vocabulary/words', { params: { limit: 200, ...params } }),
+  getListWords: (listId, params) =>
+    request(`/vocabulary/lists/${listId}/words`, { params: { limit: 200, ...params } }),
   createWord: (listId, payload) =>
     request(`/vocabulary/lists/${listId}/words`, { method: 'POST', body: payload }),
+  bulkCreateWords: (listId, words) =>
+    request(`/vocabulary/lists/${listId}/words/bulk`, { method: 'POST', body: { words } }),
   updateWord: (wordId, payload) =>
     request(`/vocabulary/words/${wordId}`, { method: 'PUT', body: payload }),
   deleteWord: (wordId) => request(`/vocabulary/words/${wordId}`, { method: 'DELETE' }),
-  getStats: () => request('/vocabulary/stats'),
+  getStats: () => request('/vocabulary/stats', { params: { tz: browserTimezone() } }),
+  getQuiz: (params) => request('/vocabulary/quiz', { params }),
+  exportList: (listId, format) =>
+    request(`/vocabulary/lists/${listId}/export`, { params: { format }, raw: true }),
+  importFile: (listId, file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return request(`/vocabulary/lists/${listId}/import`, { method: 'POST', formData });
+  },
+  getDecks: () => request('/vocabulary/decks'),
+  importDeck: (slug) => request(`/vocabulary/decks/${slug}/import`, { method: 'POST' }),
 };
 
 export const reviewApi = {
-  getDue: () => request('/review/due'),
-  grade: (reviewId, quality) =>
-    request(`/review/${reviewId}`, { method: 'POST', body: { quality } }),
+  getDue: (params) =>
+    request('/review/due', { params: { limit: 100, tz: browserTimezone(), ...params } }),
+  grade: (reviewId, rating) => request(`/review/${reviewId}`, { method: 'POST', body: { rating } }),
+  getProgress: (params) =>
+    request('/review/stats', { params: { tz: browserTimezone(), ...params } }),
 };
 
 export const aiApi = {
   generate: (word) => request('/ai/generate', { method: 'POST', body: { word } }),
+  topicList: (payload) => request('/ai/topic-list', { method: 'POST', body: payload }),
 };
 
 export default request;

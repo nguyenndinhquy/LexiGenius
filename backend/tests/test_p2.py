@@ -101,11 +101,11 @@ def test_progress_stats(client, auth_headers, app):
     word = _word(client, auth_headers, list_id, 'alpha')
     client.post(f"/api/review/{word['review_id']}", json={'rating': 4}, headers=auth_headers)
 
-    res = client.get('/api/review/stats?days=30&forecast_days=10', headers=auth_headers)
+    res = client.get('/api/review/stats?days=30&forecast_days=60', headers=auth_headers)
     assert res.status_code == 200
     stats = res.get_json()['stats']
     assert sum(day['count'] for day in stats['heatmap']) == 1
-    assert len(stats['forecast']) == 10
+    assert len(stats['forecast']) == 60  # Easy + fuzz can land ~10 days out
     assert sum(day['count'] for day in stats['forecast']) == 1
     assert stats['card_states']['review'] == 1
     assert stats['retention']['pass_rate'] == 100.0

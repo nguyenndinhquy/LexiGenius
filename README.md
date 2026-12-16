@@ -65,6 +65,14 @@ npm run dev
 
 Frontend chạy tại `http://localhost:5173` và tự proxy `/api/*` sang `http://127.0.0.1:5002`.
 
+Cấu trúc frontend:
+
+- `src/pages/` — các trang (lazy-load theo route): Ôn tập (FSRS), Từ vựng, Luyện tập (trắc nghiệm / gõ từ / nghe-viết), Tiến độ (heatmap, tỉ lệ nhớ, dự báo), Cài đặt, và các trang tài khoản (quên/đặt lại mật khẩu, xác minh email).
+- `src/components/vocabulary/` — `ListSidebar`, `WordTable`, `WordForm`, `AiPanel`, `TopicGenerator`.
+- `src/hooks/queries.js` — truy vấn/mutation dùng TanStack Query.
+- `src/i18n/` — giao diện tiếng Anh và tiếng Việt (`en.js`, `vi.js`; test đảm bảo hai bản đủ khóa như nhau).
+- PWA (`vite-plugin-pwa`): cache app shell; dữ liệu đã tải gần nhất (danh sách từ, thẻ đến hạn) vẫn **xem được khi offline** (chỉ đọc — chấm điểm/thêm từ cần mạng). Cache API bị xóa khi đăng xuất. Service worker chỉ bật trong bản build (`npm run build && npm run preview`).
+
 ---
 
 ## 3. Biến môi trường
@@ -91,10 +99,17 @@ Frontend chạy tại `http://localhost:5173` và tự proxy `/api/*` sang `http
 ├── GET    /health                      Kiểm tra trạng thái server
 │
 ├── /auth
-│   ├── POST   /register                Đăng ký tài khoản (trả về JWT + user)
-│   ├── POST   /login                   Đăng nhập (trả về JWT + user)
+│   ├── POST   /register                Đăng ký tài khoản (đặt cookie JWT + trả user)
+│   ├── POST   /login                   Đăng nhập (đặt cookie JWT + trả user)
+│   ├── POST   /refresh                 Cấp lại access token từ refresh cookie
+│   ├── POST   /logout                  Đăng xuất, thu hồi token
 │   ├── GET    /me                      Lấy thông tin user hiện tại [JWT]
-│   └── PUT    /me                      Cập nhật múi giờ user (timezone) [JWT]
+│   ├── PATCH  /me                      Cập nhật timezone / daily_new_limit (PUT cũng được) [JWT]
+│   ├── POST   /change-password         Đổi mật khẩu [JWT]
+│   ├── POST   /verify-email            Xác minh email bằng token
+│   ├── POST   /resend-verification     Gửi lại email xác minh [JWT]
+│   ├── POST   /forgot-password         Gửi email đặt lại mật khẩu
+│   └── POST   /reset-password          Đặt lại mật khẩu bằng token
 │
 ├── /vocabulary
 │   ├── GET    /lists                   Danh sách bộ từ vựng của user [JWT]
@@ -139,9 +154,17 @@ pytest backend/tests
 
 # Frontend
 cd frontend
-npm run lint
+npm run format:check   # Prettier (npm run format để tự sửa)
+npm run lint           # ESLint
+npm test               # Vitest + Testing Library
 npm run build
+
+# E2E (Playwright): tự chạy backend Flask với SQLite tạm + Vite dev server
+npx playwright install chromium   # lần đầu
+npm run e2e                       # đặt PYTHON=<đường dẫn python của venv> nếu cần
 ```
+
+> Windows: nếu Vitest báo `failed to find the current suite`, hãy chạy từ đường dẫn có ký tự ổ đĩa viết hoa (ví dụ `D:\...` thay vì `d:\...`) — đây là lỗi đã biết của Vitest khi ký tự ổ đĩa khác hoa/thường.
 
 ### Cập nhật lockfile Python (khi thay đổi `requirements.in` / `requirements-dev.in`)
 

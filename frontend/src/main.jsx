@@ -1,11 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
 import './index.css';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { I18nProvider } from './i18n';
+import { ToastProvider } from './components/ui/Toast.jsx';
+import { createQueryClient } from './lib/queryClient';
 
 const THEME_KEY = 'lexi_theme';
+const queryClient = createQueryClient();
 
 const initialTheme = () => {
   try {
@@ -19,7 +24,6 @@ const initialTheme = () => {
 
 const Main = () => {
   const [theme, setTheme] = useState(initialTheme);
-
   const toggleTheme = () => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
 
   useEffect(() => {
@@ -33,13 +37,23 @@ const Main = () => {
 
   return (
     <React.StrictMode>
-      <BrowserRouter>
-        <AuthProvider>
-          <App toggleTheme={toggleTheme} currentTheme={theme} />
-        </AuthProvider>
-      </BrowserRouter>
+      <QueryClientProvider client={queryClient}>
+        <I18nProvider>
+          <ToastProvider>
+            <BrowserRouter>
+              <AuthProvider>
+                <App toggleTheme={toggleTheme} currentTheme={theme} />
+              </AuthProvider>
+            </BrowserRouter>
+          </ToastProvider>
+        </I18nProvider>
+      </QueryClientProvider>
     </React.StrictMode>
   );
 };
 
 ReactDOM.createRoot(document.getElementById('root')).render(<Main />);
+
+if (import.meta.env.PROD) {
+  import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }));
+}

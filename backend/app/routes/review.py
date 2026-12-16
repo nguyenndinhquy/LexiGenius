@@ -152,7 +152,8 @@ def grade_review(user, review_id):
         )
     )
     db.session.commit()
-    return jsonify(review=review.to_dict())
+    # Intervals let the client re-queue short-interval (learning) cards within the session.
+    return jsonify(review=_review_payload(review, now))
 
 
 @review_bp.get('/stats')

@@ -1,0 +1,272 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { reviewApi } from '../api';
+import { useI18n } from '../i18n';
+import { queryKeys } from '../lib/queryClient';
+import { formatInterval } from '../lib/format';
+import { useLists } from '../hooks/queries';
+import { errorText, useApiErrorToast } from '../hooks/useApiError';
+import SpeakButton from '../components/vocabulary/SpeakButton';
+
+export const RATINGS = [
+  { rating: 1, key: '1', label: 'review.again' },
+  { rating: 2, key: '2', label: 'review.hard' },
+  { rating: 3, key: '3', label: 'review.good' },
+  { rating: 4, key: '4', label: 'review.easy' },
+];
+
+// Cards that come back within this window (FSRS learning steps) are re-shown this session.
+const REQUEUE_WINDOW_MS = 20 * 60 * 1000;
+
+const isTextEntry = (el) =>
+  el instanceof HTMLElement &&
+  (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+
+// Buttons and links already activate on Enter/Space; don't flip twice.
+const handlesActivation = (el) => el instanceof HTMLElement && ['BUTTON', 'A'].includes(el.tagName);
+
+const Flashcards = () => {
+  const { t } = useI18n();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const listId = searchParams.get('list');
+  const queryClient = useQueryClient();
+  const showError = useApiErrorToast();
+  const { data: lists = [] } = useLists();
+
+  const dueQuery = useQuery({
+    queryKey: queryKeys.due(listId),
+    queryFn: () => reviewApi.getDue({ list_id: listId }),
+    staleTime: 0,
+  });
+
+  const [queue, setQueue] = useState([]);
+  const [done, setDone] = useState(0);
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [grading, setGrading] = useState(false);
+  const cardRef = useRef(null);
+
+  // Reset the session whenever a fresh queue arrives from the server.
+  useEffect(() => {
+    if (!dueQuery.data) return;
+    setQueue((dueQuery.data.reviews || []).filter((item) => item.word));
+    setDone(0);
+    setIsFlipped(false);
+  }, [dueQuery.data]);
+
+  const card = queue[0];
+  const total = done + queue.length;
+
+  const flip = useCallback(() => setIsFlipped((prev) => !prev), []);
+
+  const grade = useCallback(
+    async (rating) => {
+      if (!card || grading || !isFlipped) return;
+      setGrading(true);
+      try {
+        const { review } = await reviewApi.grade(card.id, rating);
+        const dueSoon =
+          review?.due_date && new Date(review.due_date).getTime() - Date.now() < REQUEUE_WINDOW_MS;
+        setQueue((prev) => {
+          const rest = prev.filter((item) => item.id !== card.id);
+          return dueSoon ? [...rest, { ...card, ...review, word: review.word || card.word }] : rest;
+        });
+        setDone((count) => count + 1);
+        setIsFlipped(false);
+        cardRef.current?.focus();
+        ['stats', 'progress', 'words'].forEach((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] })
+        );
+      } catch (err) {
+        showError(err);
+      } finally {
+        setGrading(false);
+      }
+    },
+    [card, grading, isFlipped, queryClient, showError]
+  );
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (!card || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isTextEntry(event.target)) return;
+      if (event.key === ' ' || event.key === 'Enter') {
+        if (handlesActivation(event.target)) return;
+        event.preventDefault();
+        flip();
+        return;
+      }
+      const match = RATINGS.find((r) => r.key === event.key);
+      if (match) grade(match.rating);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [card, flip, grade]);
+
+  const listPicker = lists.length > 0 && (
+    <div className="flex items-center gap-2">
+      <label htmlFor="review-list" className="text-xs text-muted">
+        {t('review.deck')}
+      </label>
+      <select
+        id="review-list"
+        value={listId || ''}
+        onChange={(e) => setSearchParams(e.target.value ? { list: e.target.value } : {})}
+        className="input w-auto py-1"
+      >
+        <option value="">{t('lists.all')}</option>
+        {lists.map((list) => (
+          <option key={list.id} value={String(list.id)}>
+            {list.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
+  if (dueQuery.isLoading) {
+    return <div className="py-24 text-center text-muted">{t('common.loading')}</div>;
+  }
+
+  if (dueQuery.error) {
+    return (
+      <div role="alert" className="py-24 text-center text-danger">
+        {errorText(t, dueQuery.error)}
+        <button type="button" onClick={() => dueQuery.refetch()} className="ml-3 underline">
+          {t('common.retry')}
+        </button>
+      </div>
+    );
+  }
+
+  const counts = dueQuery.data?.counts;
+
+  if (!card) {
+    const limitReached = counts && counts.new_available > 0 && counts.new_remaining_today === 0;
+    return (
+      <section className="mx-auto max-w-md py-16 text-center">
+        <div className="mb-10 flex justify-center">{listPicker}</div>
+        <h1 className="text-xl font-semibold">
+          {done > 0 ? t('review.complete') : t('review.nothingDue')}
+        </h1>
+        <p className="mt-2 text-muted">
+          {done > 0 ? t('review.reviewedCount', { count: done }) : t('review.comeBack')}
+        </p>
+        {limitReached && (
+          <p className="mt-2 text-xs text-muted">
+            {t('review.newLimitReached', { limit: counts.new_limit })}
+          </p>
+        )}
+        <div className="mt-6 flex justify-center gap-3">
+          <Link to="/practice" className="btn-primary">
+            {t('nav.practice')}
+          </Link>
+          <button type="button" onClick={() => dueQuery.refetch()} className="btn-ghost">
+            {t('common.refresh')}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const word = card.word;
+
+  return (
+    <section className="mx-auto max-w-xl">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        {listPicker}
+        {counts && (
+          <div className="flex gap-3 text-xs text-muted">
+            <span>{t('review.dueCount', { count: counts.due })}</span>
+            <span>{t('review.newCount', { count: counts.new })}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="mb-8">
+        <div className="mb-2 flex justify-between text-xs text-muted">
+          <span>
+            {Math.min(done + 1, total)} / {total}
+          </span>
+          <span>{t('review.left', { count: queue.length })}</span>
+        </div>
+        <div
+          className="h-0.5 w-full bg-line"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={done}
+          aria-label={t('review.progress')}
+        >
+          <div
+            className="h-0.5 bg-accent transition-all duration-300"
+            style={{ width: `${total ? (done / total) * 100 : 0}%` }}
+          />
+        </div>
+      </div>
+
+      <div className="relative">
+        <button
+          ref={cardRef}
+          type="button"
+          onClick={flip}
+          aria-pressed={isFlipped}
+          aria-label={
+            isFlipped ? t('review.hideAnswer') : t('review.showAnswer', { word: word.word })
+          }
+          className="flex min-h-72 w-full flex-col items-center justify-center rounded-lg border border-line bg-surface p-10 text-center hover:border-muted/50"
+        >
+          {card.is_new && (
+            <span className="absolute left-4 top-4 rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium uppercase text-accent">
+              {t('review.newBadge')}
+            </span>
+          )}
+          <span className="text-4xl font-semibold tracking-tight">{word.word}</span>
+          {word.ipa && <span className="mt-2 text-muted">{word.ipa}</span>}
+          {isFlipped ? (
+            <span
+              key="back"
+              className="mt-6 block max-w-md animate-[fade_150ms_ease-out]"
+              aria-live="polite"
+            >
+              <span className="block text-lg leading-relaxed">
+                {word.definition || t('word.noDefinition')}
+              </span>
+              {word.meaning_vi && <span className="mt-2 block text-accent">{word.meaning_vi}</span>}
+              {word.example && (
+                <span className="mt-4 block italic text-muted">“{word.example}”</span>
+              )}
+            </span>
+          ) : (
+            <span className="mt-6 text-xs text-muted">{t('review.revealHint')}</span>
+          )}
+        </button>
+        <SpeakButton text={word.word} className="absolute right-3 top-3" />
+      </div>
+
+      <div className="mt-6 min-h-12">
+        {isFlipped && (
+          <div className="grid grid-cols-4 gap-2" role="group" aria-label={t('review.rate')}>
+            {RATINGS.map((r) => (
+              <button
+                key={r.rating}
+                type="button"
+                disabled={grading}
+                onClick={() => grade(r.rating)}
+                aria-keyshortcuts={r.key}
+                className="btn-ghost flex-col gap-0 py-1.5"
+              >
+                <span>{t(r.label)}</span>
+                <span className="text-[10px] text-muted">
+                  {formatInterval(card.intervals?.[String(r.rating)])} · {r.key}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+};
+
+export default Flashcards;
