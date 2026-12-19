@@ -110,13 +110,34 @@ export const authApi = {
     request('/auth/resend-verification', { method: 'POST', body: { email } }),
 };
 
+const PAGE_SIZE = 200; // the API's maximum page size
+
+/**
+ * Walk a paginated list endpoint and merge every page into one response,
+ * so lists longer than one page are shown (and searchable) in full.
+ */
+export async function fetchAllPages(path, key, params) {
+  const items = [];
+  let offset = 0;
+  let total = 0;
+  for (;;) {
+    const data = await request(path, { params: { ...params, limit: PAGE_SIZE, offset } });
+    const page = data?.[key] || [];
+    items.push(...page);
+    total = data?.pagination?.total ?? items.length;
+    if (!data?.pagination?.has_more || page.length === 0) break;
+    offset += page.length;
+  }
+  return { [key]: items, pagination: { total, limit: items.length, offset: 0, has_more: false } };
+}
+
 export const vocabularyApi = {
   getLists: () => request('/vocabulary/lists'),
   createList: (payload) => request('/vocabulary/lists', { method: 'POST', body: payload }),
   deleteList: (listId) => request(`/vocabulary/lists/${listId}`, { method: 'DELETE' }),
-  getAllWords: (params) => request('/vocabulary/words', { params: { limit: 200, ...params } }),
+  getAllWords: (params) => fetchAllPages('/vocabulary/words', 'words', params),
   getListWords: (listId, params) =>
-    request(`/vocabulary/lists/${listId}/words`, { params: { limit: 200, ...params } }),
+    fetchAllPages(`/vocabulary/lists/${listId}/words`, 'words', params),
   createWord: (listId, payload) =>
     request(`/vocabulary/lists/${listId}/words`, { method: 'POST', body: payload }),
   bulkCreateWords: (listId, words) =>
