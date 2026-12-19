@@ -95,7 +95,7 @@ export const CardBack = ({ card, result }) => {
   const { t } = useI18n();
   const word = card.word;
   return (
-    <span className="mt-6 block max-w-md animate-[fade_150ms_ease-out]" aria-live="polite">
+    <span className="mt-6 block max-w-md animate-enter" aria-live="polite">
       {result && !result.skipped && (
         <span className={`mb-4 block ${result.correct ? 'text-success' : 'text-danger'}`}>
           {result.correct ? t('review.correct') : t('review.incorrect')}

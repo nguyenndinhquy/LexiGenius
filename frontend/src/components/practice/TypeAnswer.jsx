@@ -82,7 +82,7 @@ const TypeAnswer = ({ word, mode, onAnswered, onNext }) => {
       </form>
 
       {result && (
-        <div className="mt-4 animate-[fade_150ms_ease-out]" aria-live="polite">
+        <div className="mt-4 animate-enter" aria-live="polite">
           <p className={result === 'correct' ? 'text-success' : 'text-danger'}>
             {result === 'correct'
               ? t('quiz.correct')

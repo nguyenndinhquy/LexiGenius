@@ -39,6 +39,12 @@
   --color-success: var(--success);
   --radius-md: 6px;
   --radius-lg: 8px;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-enter: enter 320ms var(--ease-out-soft) both;
+  --animate-pop: pop 260ms var(--ease-out-soft) both;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-breathe: breathe 2.8s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.4s linear infinite;
 }
 
 @layer base {
@@ -54,7 +60,14 @@
   button,
   [role='button'],
   a {
-    @apply transition-colors duration-150;
+    transition:
+      color 150ms,
+      background-color 150ms,
+      border-color 150ms,
+      opacity 150ms,
+      box-shadow 150ms,
+      scale 150ms var(--ease-out-soft),
+      translate 150ms var(--ease-out-soft);
   }
   button:not(:disabled) {
     cursor: pointer;
@@ -65,7 +78,7 @@
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40;
+  @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium select-none enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40;
 }
 
 @utility btn-primary {
@@ -80,11 +93,74 @@
   @apply w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted focus:border-accent focus:outline-none;
 }
 
-@keyframes fade {
+/* A small pill: level badges, word chips, filter toggles. */
+@utility chip {
+  @apply inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-0.5 text-xs text-muted hover:border-muted/60 hover:text-fg enabled:active:scale-95;
+}
+
+@utility chip-on {
+  @apply chip border-accent bg-accent text-accent-fg hover:border-accent hover:text-accent-fg;
+}
+
+/* Loading placeholder with a moving sheen. */
+@utility skeleton {
+  @apply animate-shimmer rounded-md;
+  background: linear-gradient(
+    90deg,
+    var(--line) 25%,
+    color-mix(in srgb, var(--line) 40%, transparent) 50%,
+    var(--line) 75%
+  );
+  background-size: 200% 100%;
+}
+
+/* Children enter one after another; set --i on each child. */
+@utility stagger {
+  & > * {
+    @apply animate-enter;
+    animation-delay: calc(min(var(--i, 0), 12) * 35ms);
+  }
+}
+
+@keyframes enter {
   from {
     opacity: 0;
+    transform: translateY(6px);
   }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes breathe {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+}
+
+@keyframes shimmer {
   to {
-    opacity: 1;
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
   }
 }

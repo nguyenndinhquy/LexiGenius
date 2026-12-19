@@ -34,9 +34,13 @@ const Leeches = () => {
       {leeches.length === 0 ? (
         <p className="text-sm text-muted">{t('progress.noLeeches')}</p>
       ) : (
-        <ul className="divide-y divide-line border-y border-line">
-          {leeches.map((card) => (
-            <li key={card.id} className="flex items-baseline justify-between gap-4 py-2 text-sm">
+        <ul className="stagger divide-y divide-line border-y border-line">
+          {leeches.map((card, i) => (
+            <li
+              key={card.id}
+              style={{ '--i': i }}
+              className="flex items-baseline justify-between gap-4 py-2 text-sm"
+            >
               <Link
                 to={`/vocabulary?list=${card.word.list_id}`}
                 className="font-medium hover:underline"

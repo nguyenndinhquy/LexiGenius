@@ -29,7 +29,7 @@ const ToastItem = ({ toast, onDismiss }) => {
   return (
     <div
       role={toast.tone === 'error' ? 'alert' : 'status'}
-      className={`pointer-events-auto flex items-center gap-4 rounded-lg border bg-surface px-4 py-2.5 shadow-sm animate-[fade_150ms_ease-out] ${TONE[toast.tone] || TONE.info}`}
+      className={`pointer-events-auto flex items-center gap-4 rounded-lg border bg-surface px-4 py-2.5 shadow-sm animate-pop ${TONE[toast.tone] || TONE.info}`}
     >
       <span className="min-w-0 flex-1">{toast.message}</span>
       {toast.action && (

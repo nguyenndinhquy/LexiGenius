@@ -65,7 +65,7 @@ const MultipleChoice = ({ item, onAnswered, onNext }) => {
         ))}
       </ul>
       {answered && (
-        <div className="mt-4 animate-[fade_150ms_ease-out]" aria-live="polite">
+        <div className="mt-4 animate-enter" aria-live="polite">
           <p className={picked === item.answer_index ? 'text-success' : 'text-danger'}>
             {picked === item.answer_index ? t('quiz.correct') : t('quiz.incorrect')}
           </p>

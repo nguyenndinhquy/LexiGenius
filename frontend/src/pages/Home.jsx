@@ -4,28 +4,48 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import { useStats } from '../hooks/queries';
 import { errorText } from '../hooks/useApiError';
+import LevelBadge from '../components/ui/LevelBadge';
+import Skeleton from '../components/ui/Skeleton';
 
-const Stat = ({ label, value }) => (
-  <div>
+const Stat = ({ label, value, index }) => (
+  <div style={{ '--i': index }}>
     <div className="text-lg font-semibold tabular-nums">{value}</div>
     <div className="text-xs text-muted">{label}</div>
+  </div>
+);
+
+/** A sample flashcard drifting beside the pitch: shows what the app does at a glance. */
+const SampleCard = () => (
+  <div aria-hidden="true" className="relative hidden h-44 w-60 shrink-0 sm:block">
+    <div className="absolute inset-0 translate-x-3 translate-y-3 rotate-3 rounded-lg border border-line bg-surface/60" />
+    <div className="absolute inset-0 flex animate-float flex-col items-center justify-center rounded-lg border border-line bg-surface shadow-sm">
+      <LevelBadge level="B2" className="absolute left-3 top-3" />
+      <span className="text-2xl font-semibold tracking-tight">resilient</span>
+      <span className="mt-1 text-xs text-muted">/rɪˈzɪl.i.ənt/</span>
+      <span className="mt-3 text-sm text-accent">kiên cường</span>
+    </div>
   </div>
 );
 
 const Landing = () => {
   const { t } = useI18n();
   return (
-    <section className="mx-auto max-w-xl py-24">
-      <h1 className="text-3xl font-semibold tracking-tight">{t('home.headline')}</h1>
-      <p className="mt-4 text-base text-muted">{t('home.pitch')}</p>
-      <div className="mt-8 flex gap-3">
-        <Link to="/register" className="btn-primary">
-          {t('home.getStarted')}
-        </Link>
-        <Link to="/login" className="btn-ghost">
-          {t('auth.login')}
-        </Link>
+    <section className="mx-auto flex max-w-3xl items-center justify-between gap-10 py-20">
+      <div className="stagger max-w-md">
+        <h1 className="text-3xl font-semibold tracking-tight">{t('home.headline')}</h1>
+        <p className="mt-4 text-base text-muted" style={{ '--i': 1 }}>
+          {t('home.pitch')}
+        </p>
+        <div className="mt-8 flex gap-3" style={{ '--i': 2 }}>
+          <Link to="/register" className="btn-primary">
+            {t('home.getStarted')}
+          </Link>
+          <Link to="/login" className="btn-ghost">
+            {t('auth.login')}
+          </Link>
+        </div>
       </div>
+      <SampleCard />
     </section>
   );
 };
@@ -41,7 +61,7 @@ const Dashboard = () => {
   const hasWork = due + newToday > 0;
 
   return (
-    <section className="mx-auto max-w-xl py-16">
+    <section className="mx-auto max-w-xl py-12">
       {error && (
         <p role="alert" className="mb-6 text-danger">
           {errorText(t, error)}
@@ -65,7 +85,7 @@ const Dashboard = () => {
             {t('home.addFirst')}
           </Link>
         ) : (
-          <Link to="/flashcards" className={hasWork ? 'btn-primary' : 'btn-ghost'}>
+          <Link to="/flashcards" className={hasWork ? 'btn-primary animate-breathe' : 'btn-ghost'}>
             {hasWork ? t('home.startReview') : t('home.openReview')}
           </Link>
         )}
@@ -77,11 +97,15 @@ const Dashboard = () => {
       </div>
 
       {stats && (
-        <div className="mt-14 grid grid-cols-2 gap-6 border-t border-line pt-6 sm:grid-cols-4">
-          <Stat label={t('home.reviewedToday')} value={stats.reviewed_today} />
-          <Stat label={t('home.streak')} value={stats.streak_days} />
-          <Stat label={t('home.accuracy')} value={`${stats.accuracy_rate}%`} />
-          <Stat label={t('home.learned')} value={`${stats.learned_words}/${stats.total_words}`} />
+        <div className="stagger mt-12 grid grid-cols-2 gap-6 border-t border-line pt-6 sm:grid-cols-4">
+          <Stat index={0} label={t('home.reviewedToday')} value={stats.reviewed_today} />
+          <Stat index={1} label={t('home.streak')} value={stats.streak_days} />
+          <Stat index={2} label={t('home.accuracy')} value={`${stats.accuracy_rate}%`} />
+          <Stat
+            index={3}
+            label={t('home.learned')}
+            value={`${stats.learned_words}/${stats.total_words}`}
+          />
         </div>
       )}
     </section>
@@ -91,7 +115,7 @@ const Dashboard = () => {
 const Home = () => {
   const { t } = useI18n();
   const { isAuthenticated, loading } = useAuth();
-  if (loading) return <div className="py-24 text-center text-muted">{t('common.loading')}</div>;
+  if (loading) return <Skeleton lines={3} label={t('common.loading')} />;
   return isAuthenticated ? <Dashboard /> : <Landing />;
 };
 

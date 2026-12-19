@@ -27,8 +27,18 @@ const Settings = lazy(() => import('./pages/Settings'));
 const PageLoader = () => {
   const { t } = useI18n();
   return (
-    <div role="status" className="flex items-center justify-center py-24 text-muted">
-      {t('common.loading')}
+    <div role="status" aria-label={t('common.loading')} className="flex justify-center py-24">
+      <span className="h-2 w-2 animate-ping rounded-full bg-accent" />
+    </div>
+  );
+};
+
+/** Each page fades in when the path changes (query-string changes keep the page). */
+const PageTransition = ({ children }) => {
+  const { pathname } = useLocation();
+  return (
+    <div key={pathname} className="animate-enter">
+      {children}
     </div>
   );
 };
@@ -74,37 +84,39 @@ function App({ toggleTheme, currentTheme }) {
         {t('nav.skip')}
       </a>
       <Header toggleTheme={toggleTheme} currentTheme={currentTheme} />
-      <main id="main" className="mx-auto w-full max-w-5xl flex-grow px-4 py-10">
+      <main id="main" className="mx-auto w-full max-w-5xl flex-grow px-4 py-8">
         <ErrorBoundary>
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
-              {publicOnlyRoutes.map(([path, Page]) => (
-                <Route
-                  key={path}
-                  path={path}
-                  element={
-                    <PublicOnlyRoute>
-                      <Page />
-                    </PublicOnlyRoute>
-                  }
-                />
-              ))}
-              {protectedRoutes.map(([path, Page]) => (
-                <Route
-                  key={path}
-                  path={path}
-                  element={
-                    <ProtectedRoute>
-                      <Page />
-                    </ProtectedRoute>
-                  }
-                />
-              ))}
-              <Route path="/verify-email" element={<VerifyEmail />} />
-              <Route path="/" element={<Home />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
+          <PageTransition>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
+                {publicOnlyRoutes.map(([path, Page]) => (
+                  <Route
+                    key={path}
+                    path={path}
+                    element={
+                      <PublicOnlyRoute>
+                        <Page />
+                      </PublicOnlyRoute>
+                    }
+                  />
+                ))}
+                {protectedRoutes.map(([path, Page]) => (
+                  <Route
+                    key={path}
+                    path={path}
+                    element={
+                      <ProtectedRoute>
+                        <Page />
+                      </ProtectedRoute>
+                    }
+                  />
+                ))}
+                <Route path="/verify-email" element={<VerifyEmail />} />
+                <Route path="/" element={<Home />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </PageTransition>
         </ErrorBoundary>
       </main>
       <Footer />

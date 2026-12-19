@@ -4,9 +4,12 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 import Icon from './Icon';
 
+// The underline grows from the left on hover and stays under the active page.
 const navLink = ({ isActive }) =>
-  `block py-1 border-b transition-colors ${
-    isActive ? 'border-fg text-fg' : 'border-transparent text-muted hover:text-fg'
+  `relative block py-1 after:absolute after:inset-x-0 after:-bottom-px after:h-px after:origin-left after:bg-fg after:transition-transform after:duration-200 ${
+    isActive
+      ? 'text-fg after:scale-x-100'
+      : 'text-muted after:scale-x-0 hover:text-fg hover:after:scale-x-100'
   }`;
 
 const NAV = [
@@ -117,11 +120,11 @@ const Header = ({ toggleTheme, currentTheme }) => {
         <nav
           id="mobile-nav"
           aria-label={t('nav.main')}
-          className="border-t border-line px-4 py-3 md:hidden"
+          className="animate-enter border-t border-line px-4 py-3 md:hidden"
         >
-          <ul className="space-y-2">
-            {NAV.map(([to, key]) => (
-              <li key={to}>
+          <ul className="stagger space-y-2">
+            {NAV.map(([to, key], i) => (
+              <li key={to} style={{ '--i': i }}>
                 <NavLink to={to} className={navLink}>
                   {t(key)}
                 </NavLink>
