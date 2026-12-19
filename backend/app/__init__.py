@@ -2,6 +2,7 @@ import json
 import logging
 import time
 import uuid
+from pathlib import Path
 
 from flask import Flask, g, has_request_context, jsonify, request
 from flask_cors import CORS
@@ -10,6 +11,8 @@ from werkzeug.exceptions import HTTPException
 
 from .config import DEV_SECRET_PLACEHOLDERS, Config, normalize_database_url
 from .extensions import db, jwt, limiter, migrate
+
+MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / 'migrations'
 
 
 class _JsonLogFormatter(logging.Formatter):
@@ -53,7 +56,8 @@ def create_app(config_class=Config):
 
     db.init_app(app)
     jwt.init_app(app)
-    migrate.init_app(app, db)
+    # Absolute, so `flask db` works from the repository root as well as backend/.
+    migrate.init_app(app, db, directory=str(MIGRATIONS_DIR))
     limiter.init_app(app)
     CORS(
         app,
