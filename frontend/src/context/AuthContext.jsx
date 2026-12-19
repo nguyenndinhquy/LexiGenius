@@ -70,9 +70,9 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  const login = useCallback(
-    async ({ email, password }) => {
-      const data = await authApi.login({ email, password });
+  // Start a session from an auth response; the previous user's cached data goes.
+  const startSession = useCallback(
+    (data) => {
       queryClient.clear();
       setUser(data.user);
       return data.user;
@@ -80,14 +80,17 @@ export const AuthProvider = ({ children }) => {
     [queryClient]
   );
 
+  const login = useCallback(
+    async ({ email, password }) => startSession(await authApi.login({ email, password })),
+    [startSession]
+  );
+
+  const loginDemo = useCallback(async () => startSession(await authApi.demo()), [startSession]);
+
   const register = useCallback(
-    async ({ email, password }) => {
-      const data = await authApi.register({ email, password, timezone: browserTimezone() });
-      queryClient.clear();
-      setUser(data.user);
-      return data.user;
-    },
-    [queryClient]
+    async ({ email, password }) =>
+      startSession(await authApi.register({ email, password, timezone: browserTimezone() })),
+    [startSession]
   );
 
   const updateProfile = useCallback(async (payload) => {
@@ -102,12 +105,13 @@ export const AuthProvider = ({ children }) => {
       loading,
       isAuthenticated: Boolean(user),
       login,
+      loginDemo,
       register,
       logout,
       refreshUser,
       updateProfile,
     }),
-    [user, loading, login, register, logout, refreshUser, updateProfile]
+    [user, loading, login, loginDemo, register, logout, refreshUser, updateProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

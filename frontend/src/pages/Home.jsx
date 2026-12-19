@@ -2,10 +2,11 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
-import { useStats } from '../hooks/queries';
+import { useDemoInfo, useStats } from '../hooks/queries';
 import { errorText } from '../hooks/useApiError';
 import LevelBadge from '../components/ui/LevelBadge';
 import Skeleton from '../components/ui/Skeleton';
+import DemoButton from '../components/DemoButton';
 
 const Stat = ({ label, value, index }) => (
   <div style={{ '--i': index }}>
@@ -29,6 +30,7 @@ const SampleCard = () => (
 
 const Landing = () => {
   const { t } = useI18n();
+  const demo = useDemoInfo().data?.enabled;
   return (
     <section className="mx-auto flex max-w-3xl items-center justify-between gap-10 py-20">
       <div className="stagger max-w-md">
@@ -36,14 +38,20 @@ const Landing = () => {
         <p className="mt-4 text-base text-muted" style={{ '--i': 1 }}>
           {t('home.pitch')}
         </p>
-        <div className="mt-8 flex gap-3" style={{ '--i': 2 }}>
-          <Link to="/register" className="btn-primary">
+        <div className="mt-8 flex flex-wrap gap-3" style={{ '--i': 2 }}>
+          <DemoButton className="btn-primary animate-breathe" />
+          <Link to="/register" className={demo ? 'btn-ghost' : 'btn-primary'}>
             {t('home.getStarted')}
           </Link>
           <Link to="/login" className="btn-ghost">
             {t('auth.login')}
           </Link>
         </div>
+        {demo && (
+          <p className="mt-3 text-xs text-muted" style={{ '--i': 3 }}>
+            {t('demo.hint')}
+          </p>
+        )}
       </div>
       <SampleCard />
     </section>

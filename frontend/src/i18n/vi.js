@@ -35,6 +35,10 @@ const vi = {
   'home.pitch':
     'Tạo danh sách từ vựng của riêng bạn và ôn tập bằng lặp lại ngắt quãng. Nhập một từ, AI sẽ soạn định nghĩa, phiên âm IPA, nghĩa tiếng Việt và ví dụ.',
   'home.getStarted': 'Bắt đầu',
+  'demo.try': 'Dùng thử demo',
+  'demo.opening': 'Đang mở demo…',
+  'demo.hint': 'Không cần đăng ký: mở tài khoản demo có sẵn từ vựng IELTS và TOEIC.',
+  'demo.credentials': 'Tài khoản demo: {email} / {password}',
   'home.today': 'Hôm nay',
   'home.cardsDue': 'thẻ cần ôn',
   'home.newToday': '+ {count} thẻ mới cần học',

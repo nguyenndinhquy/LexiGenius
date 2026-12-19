@@ -7,6 +7,30 @@
 
 ---
 
+## Chạy nhanh (SQLite + tài khoản demo)
+
+Không cần PostgreSQL hay Docker. Terminal 1 (backend, Windows PowerShell):
+
+```powershell
+python -m venv venv; .\venv\Scripts\Activate.ps1
+pip install -r backend/requirements.txt
+$env:DATABASE_URL = "sqlite:///$($PWD -replace '\\', '/')/backend/dev.sqlite3"
+flask --app backend/wsgi.py db upgrade
+flask --app backend/wsgi.py demo seed   # tạo tài khoản demo kèm bộ từ IELTS và TOEIC
+python run.py
+```
+
+Terminal 2 (frontend):
+
+```powershell
+cd frontend; npm ci; npm run dev
+```
+
+Mở http://localhost:5173 và bấm **Dùng thử demo**, hoặc đăng nhập bằng `demo@lexigenius.local` / `demo12345`.
+Tài khoản demo chỉ bật ngoài production (`DEMO_MODE`).
+
+---
+
 ## 1. Chạy bằng Docker
 
 Yêu cầu: Docker & Docker Compose.
@@ -86,6 +110,9 @@ Cấu trúc frontend:
 | `OPENAI_API_KEY` | *(trống)* | API key cho tính năng tạo bộ học tập AI (`/api/ai/generate`). |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Base URL tương thích OpenAI API. |
 | `OPENAI_MODEL` | `gpt-4o-mini` | Tên model LLM sử dụng. |
+| `GUARDIAN_API_KEY` | `test` | Key The Guardian cho mục "bài báo dùng từ của bạn" (`test` chỉ dùng khi phát triển; để trống thì chỉ dùng Wikipedia). |
+| `DEMO_MODE` | `true` ngoài production | Bật nút "Dùng thử demo" và `POST /api/auth/demo`. |
+| `DEMO_EMAIL` / `DEMO_PASSWORD` | `demo@lexigenius.local` / `demo12345` | Tài khoản demo (tạo bằng `flask --app backend/wsgi.py demo seed` hoặc lần bấm demo đầu tiên). |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Danh sách origin được phép gọi `/api/*`, phân tách bởi dấu phẩy. |
 | `VITE_API_TARGET` | `http://127.0.0.1:5002` | URL backend mà Vite dev server proxy `/api` tới (trong Docker là `http://backend:5002`). |
 | `VITE_OPEN` | `true` | Đặt `false` để tắt tự động mở trình duyệt khi chạy `vite`. |

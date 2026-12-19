@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
 import { errorText } from '../../hooks/useApiError';
+import DemoButton from '../../components/DemoButton';
+import { useDemoInfo } from '../../hooks/queries';
 import { AuthLayout, Field, FormMessage } from './AuthForm';
 
 const LogIn = () => {
@@ -13,6 +15,7 @@ const LogIn = () => {
   const [submitting, setSubmitting] = useState(false);
 
   const { login } = useAuth();
+  const demo = useDemoInfo().data;
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = location.state?.from?.pathname
@@ -80,6 +83,14 @@ const LogIn = () => {
           {submitting ? t('auth.signingIn') : t('auth.login')}
         </button>
       </form>
+      {demo?.enabled && (
+        <div className="mt-6 space-y-2 border-t border-line pt-6 text-center">
+          <DemoButton className="btn-ghost w-full" redirectTo={redirectTo} />
+          <p className="text-xs text-muted">
+            {t('demo.credentials', { email: demo.email, password: demo.password })}
+          </p>
+        </div>
+      )}
     </AuthLayout>
   );
 };

@@ -68,6 +68,10 @@ class Config:
     # The Guardian's "test" key works for development; register a free key for production.
     # Empty disables The Guardian, leaving Wikipedia as the only article source.
     GUARDIAN_API_KEY = os.environ.get('GUARDIAN_API_KEY', 'test')
+    # One-click demo account with the sample decks. On by default outside production.
+    DEMO_MODE = os.environ.get('DEMO_MODE', str(APP_ENV != 'production')).lower() in ('1', 'true', 'yes')
+    DEMO_EMAIL = os.environ.get('DEMO_EMAIL', 'demo@lexigenius.local')
+    DEMO_PASSWORD = os.environ.get('DEMO_PASSWORD', 'demo12345')
     CORS_ORIGINS = [
         origin.strip()
         for origin in os.environ.get(

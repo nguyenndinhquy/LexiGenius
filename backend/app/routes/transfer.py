@@ -115,7 +115,8 @@ def import_list(user, list_id):
 
 
 @lru_cache(maxsize=1)
-def _load_decks():
+def load_decks():
+    """The built-in sample decks, by slug."""
     decks = {}
     for path in sorted(DECKS_DIR.glob('*.json')):
         data = json.loads(path.read_text(encoding='utf-8'))
@@ -135,7 +136,7 @@ def list_decks(user):
                 'description': deck.get('description', ''),
                 'word_count': len(deck['words']),
             }
-            for deck in _load_decks().values()
+            for deck in load_decks().values()
         ]
     )
 
@@ -143,10 +144,16 @@ def list_decks(user):
 @transfer_bp.post('/decks/<slug>/import')
 @login_required
 def import_deck(user, slug):
-    deck = _load_decks().get(slug)
+    deck = load_decks().get(slug)
     if deck is None:
         return json_error('Deck not found', 404)
 
+    vocab_list, created = add_deck(user, deck)
+    return jsonify(list=vocab_list.to_dict(word_count=created)), 201
+
+
+def add_deck(user, deck):
+    """Copy a sample deck into a new list of the user's. Returns (list, words created)."""
     vocab_list = VocabList(
         user_id=user.id,
         name=deck['name'],
@@ -155,4 +162,4 @@ def import_deck(user, slug):
     db.session.add(vocab_list)
     db.session.flush()
     created, _ = add_words_skipping_duplicates(user, vocab_list, _validated(deck['words']))
-    return jsonify(list=vocab_list.to_dict(word_count=created)), 201
+    return vocab_list, created

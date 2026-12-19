@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { readingApi, reviewApi, vocabularyApi } from '../api';
+import { authApi, readingApi, reviewApi, vocabularyApi } from '../api';
 import { queryKeys } from '../lib/queryClient';
 
 export function useLists() {
@@ -156,4 +156,9 @@ export function useDeleteWord() {
     mutationFn: (wordId) => vocabularyApi.deleteWord(wordId),
     onSettled: invalidate,
   });
+}
+
+/** Whether the server offers the demo account, and its credentials. */
+export function useDemoInfo() {
+  return useQuery({ queryKey: queryKeys.demo, queryFn: authApi.demoInfo, staleTime: Infinity });
 }

@@ -35,6 +35,10 @@ const en = {
   'home.pitch':
     'Build your own vocabulary lists and review them with spaced repetition. Add a word, and let AI draft the definition, IPA, Vietnamese meaning and example.',
   'home.getStarted': 'Get started',
+  'demo.try': 'Try the demo',
+  'demo.opening': 'Opening the demo…',
+  'demo.hint': 'No sign-up: opens a demo account with IELTS and TOEIC words.',
+  'demo.credentials': 'Demo account: {email} / {password}',
   'home.today': 'Today',
   'home.cardsDue': 'cards due',
   'home.cardsDue_one': 'card due',

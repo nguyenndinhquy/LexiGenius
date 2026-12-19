@@ -29,4 +29,5 @@ export const queryKeys = {
   facets: (listId) => ['facets', listId ?? 'all'],
   related: (wordId) => ['related', wordId],
   articles: (params) => ['articles', params],
+  demo: ['demo'],
 };
