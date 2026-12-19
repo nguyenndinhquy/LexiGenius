@@ -56,6 +56,33 @@ describe('Flashcards', () => {
     expect(screen.getByText('You reviewed 1 card.')).toBeInTheDocument();
   });
 
+  it('loads the next batch when the current one runs out and keeps the count', async () => {
+    const second = { ...card, id: 8, word_id: 2, word: { ...card.word, id: 2, word: 'pear' } };
+    reviewApi.getDue
+      .mockResolvedValueOnce({
+        reviews: [card],
+        counts: { due: 2, new: 0 },
+        pagination: { total: 2, limit: 1, offset: 0, has_more: true },
+      })
+      .mockResolvedValueOnce({
+        reviews: [second],
+        counts: { due: 1, new: 0 },
+        pagination: { total: 1, limit: 1, offset: 0, has_more: false },
+      });
+    const user = userEvent.setup();
+    renderWithProviders(<Flashcards />, { route: '/flashcards' });
+
+    await user.click(await screen.findByRole('button', { name: SHOW }));
+    await user.keyboard('3');
+
+    const next = await screen.findByRole('button', { name: 'Show answer for “pear”' });
+    expect(reviewApi.getDue).toHaveBeenCalledTimes(2);
+    await user.click(next);
+    await user.keyboard('3');
+    expect(await screen.findByText('Session complete')).toBeInTheDocument();
+    expect(screen.getByText('You reviewed 2 cards.')).toBeInTheDocument();
+  });
+
   it('accepts rating keys while the card itself has focus', async () => {
     const user = userEvent.setup();
     renderWithProviders(<Flashcards />, { route: '/flashcards' });

@@ -45,17 +45,31 @@ const Flashcards = () => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [grading, setGrading] = useState(false);
   const cardRef = useRef(null);
+  // Cards reviewed so far, carried over when the next batch is fetched mid-session.
+  const carriedDone = useRef(null);
 
-  // Reset the session whenever a fresh queue arrives from the server.
+  // Start a new queue whenever a batch arrives from the server. A batch fetched to
+  // continue the session keeps the progress count; any other refetch resets it.
   useEffect(() => {
     if (!dueQuery.data) return;
     setQueue((dueQuery.data.reviews || []).filter((item) => item.word));
-    setDone(0);
+    setDone(carriedDone.current ?? 0);
+    carriedDone.current = null;
     setIsFlipped(false);
   }, [dueQuery.data]);
 
   const card = queue[0];
   const total = done + queue.length;
+
+  // The API returns due cards one page at a time; fetch the next page when this one runs out.
+  const hasMoreDue =
+    Boolean(dueQuery.data?.pagination?.has_more) && (dueQuery.data?.reviews?.length ?? 0) > 0;
+  const { isFetching, refetch } = dueQuery;
+  useEffect(() => {
+    if (card || done === 0 || !hasMoreDue || isFetching) return;
+    carriedDone.current = done;
+    refetch();
+  }, [card, done, hasMoreDue, isFetching, refetch]);
 
   const flip = useCallback(() => setIsFlipped((prev) => !prev), []);
 
@@ -140,6 +154,10 @@ const Flashcards = () => {
   }
 
   const counts = dueQuery.data?.counts;
+
+  if (!card && hasMoreDue) {
+    return <div className="py-24 text-center text-muted">{t('common.loading')}</div>;
+  }
 
   if (!card) {
     const limitReached = counts && counts.new_available > 0 && counts.new_remaining_today === 0;
