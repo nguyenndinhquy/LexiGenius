@@ -23,6 +23,7 @@ export const queryKeys = {
   stats: ['stats'],
   due: (listId) => ['due', listId ?? 'all'],
   progress: ['progress'],
+  leeches: ['leeches'],
   decks: ['decks'],
   quiz: (listId) => ['quiz', listId ?? 'all'],
 };

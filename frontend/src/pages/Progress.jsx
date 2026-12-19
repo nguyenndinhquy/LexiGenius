@@ -1,6 +1,7 @@
 import React from 'react';
 import { useI18n } from '../i18n';
-import { useProgress } from '../hooks/queries';
+import { Link } from 'react-router-dom';
+import { useLeeches, useProgress } from '../hooks/queries';
 import { errorText } from '../hooks/useApiError';
 import Heatmap from '../components/progress/Heatmap';
 import Forecast from '../components/progress/Forecast';
@@ -19,6 +20,40 @@ const Section = ({ title, children }) => (
     {children}
   </section>
 );
+
+/** Cards forgotten again and again: rewrite them or add a memory hook. */
+const Leeches = () => {
+  const { t } = useI18n();
+  const { data } = useLeeches();
+  const leeches = data?.reviews || [];
+  return (
+    <>
+      <p className="mb-3 text-xs text-muted">
+        {t('progress.leechesHint', { threshold: data?.threshold ?? 8 })}
+      </p>
+      {leeches.length === 0 ? (
+        <p className="text-sm text-muted">{t('progress.noLeeches')}</p>
+      ) : (
+        <ul className="divide-y divide-line border-y border-line">
+          {leeches.map((card) => (
+            <li key={card.id} className="flex items-baseline justify-between gap-4 py-2 text-sm">
+              <Link
+                to={`/vocabulary?list=${card.word.list_id}`}
+                className="font-medium hover:underline"
+              >
+                {card.word.word}
+              </Link>
+              <span className="text-xs text-muted">
+                {t(`review.type.${card.card_type}`)} ·{' '}
+                {t('progress.lapses', { count: card.lapses })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+};
 
 const pct = (value) => (value === null || value === undefined ? '—' : `${value}%`);
 
@@ -80,6 +115,10 @@ const Progress = () => {
             <Tile key={key} label={t(`progress.state.${key}`)} value={states[key] ?? 0} />
           ))}
         </div>
+      </Section>
+
+      <Section title={t('progress.leeches')}>
+        <Leeches />
       </Section>
     </div>
   );

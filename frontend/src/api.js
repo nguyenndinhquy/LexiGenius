@@ -164,6 +164,7 @@ export const reviewApi = {
   grade: (reviewId, rating) => request(`/review/${reviewId}`, { method: 'POST', body: { rating } }),
   getProgress: (params) =>
     request('/review/stats', { params: { tz: browserTimezone(), ...params } }),
+  getLeeches: () => request('/review/leeches'),
 };
 
 export const aiApi = {

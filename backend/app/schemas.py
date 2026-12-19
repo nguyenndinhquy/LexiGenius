@@ -10,6 +10,8 @@ from pydantic import (
     model_validator,
 )
 
+from .models import CARD_TYPES
+
 EMAIL_PATTERN = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
 
@@ -69,6 +71,19 @@ class LoginRequest(AppBaseModel):
 class UpdateProfileRequest(AppBaseModel):
     timezone: str | None = None
     daily_new_limit: int | None = Field(default=None, ge=0, le=500)
+    card_types: list[str] | None = Field(default=None, max_length=len(CARD_TYPES))
+
+    @field_validator('card_types')
+    @classmethod
+    def check_card_types(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return None
+        unknown = [t for t in v if t not in CARD_TYPES]
+        if unknown:
+            raise ValueError(f'Unknown card type: {unknown[0]}')
+        if not v:
+            raise ValueError('Choose at least one card type')
+        return [t for t in CARD_TYPES if t in v]
 
     @field_validator('timezone')
     @classmethod
@@ -77,7 +92,7 @@ class UpdateProfileRequest(AppBaseModel):
 
     @model_validator(mode='after')
     def require_any_field(self):
-        if self.timezone is None and self.daily_new_limit is None:
+        if self.timezone is None and self.daily_new_limit is None and self.card_types is None:
             raise ValueError('Nothing to update')
         return self
 
@@ -265,7 +280,7 @@ class QuizQuestionInput(AppBaseModel):
         return self
 
 
-WORD_TEXT_FIELDS = ('definition', 'example', 'ipa', 'meaning_vi')
+WORD_TEXT_FIELDS = ('definition', 'example', 'ipa', 'meaning_vi', 'mnemonic')
 WORD_FIELDS = (
     'word', *WORD_TEXT_FIELDS, 'synonyms', 'antonyms', 'questions', 'is_favorite', 'is_learned'
 )
@@ -294,6 +309,7 @@ class WordCreateRequest(_WordFieldsMixin):
     example: str | None = ''
     ipa: str | None = ''
     meaning_vi: str | None = ''
+    mnemonic: str | None = ''
     synonyms: list[str] | None = None
     antonyms: list[str] | None = None
     questions: list[QuizQuestionInput] | None = Field(default=None, max_length=10)
@@ -307,6 +323,7 @@ class WordUpdateRequest(_WordFieldsMixin):
     example: str | None = None
     ipa: str | None = None
     meaning_vi: str | None = None
+    mnemonic: str | None = None
     synonyms: list[str] | None = None
     antonyms: list[str] | None = None
     questions: list[QuizQuestionInput] | None = Field(default=None, max_length=10)

@@ -104,6 +104,46 @@ describe('Flashcards', () => {
     expect(cardButton).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('checks a typed answer on a production card and suggests Good', async () => {
+    reviewApi.getDue.mockResolvedValue({
+      reviews: [{ ...card, card_type: 'production' }],
+      counts: { due: 0, new: 1 },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<Flashcards />, { route: '/flashcards' });
+
+    const input = await screen.findByRole('textbox');
+    expect(screen.getByText('quả táo')).toBeInTheDocument();
+    await user.type(input, 'Apple{Enter}');
+
+    expect(await screen.findByText('Correct')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Good/ })).toHaveAttribute(
+      'aria-describedby',
+      'suggested-rating'
+    );
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(reviewApi.grade).toHaveBeenCalledWith(7, 3));
+  });
+
+  it('suggests Again for a wrong answer on a cloze card', async () => {
+    reviewApi.getDue.mockResolvedValue({
+      reviews: [
+        { ...card, card_type: 'cloze', word: { ...card.word, example: 'An apple a day.' } },
+      ],
+      counts: { due: 0, new: 1 },
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<Flashcards />, { route: '/flashcards' });
+
+    expect(await screen.findByText(/An/)).toBeInTheDocument();
+    expect(screen.queryByText(/apple a day/)).not.toBeInTheDocument();
+    await user.type(screen.getByRole('textbox'), 'pear{Enter}');
+
+    expect(await screen.findByText('Not quite')).toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(reviewApi.grade).toHaveBeenCalledWith(7, 1));
+  });
+
   it('does not grade before the answer is shown', async () => {
     const user = userEvent.setup();
     renderWithProviders(<Flashcards />, { route: '/flashcards' });

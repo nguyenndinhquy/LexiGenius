@@ -192,6 +192,7 @@ const Vocabulary = () => {
               onToggleFavorite={(item) => patch(item, { is_favorite: !item.is_favorite })}
               onToggleLearned={(item) => patch(item, { is_learned: !item.is_learned })}
               onDelete={handleDelete}
+              onUpdate={patch}
             />
             {totalWords > words.length && (
               <p className="mt-3 text-center text-xs text-muted">

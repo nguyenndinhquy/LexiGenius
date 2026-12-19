@@ -16,6 +16,8 @@ const Section = ({ title, description, children }) => (
   </section>
 );
 
+const CARD_TYPES = ['recognition', 'production', 'cloze', 'listening'];
+
 const StudySettings = () => {
   const { t } = useI18n();
   const { user, updateProfile } = useAuth();
@@ -23,6 +25,7 @@ const StudySettings = () => {
   const queryClient = useQueryClient();
   const [limit, setLimit] = useState(String(user?.daily_new_limit ?? 20));
   const [timezone, setTimezone] = useState(user?.timezone || browserTimezone());
+  const [cardTypes, setCardTypes] = useState(user?.card_types || ['recognition', 'production']);
   const [saving, setSaving] = useState(false);
   const detected = browserTimezone();
 
@@ -33,9 +36,17 @@ const StudySettings = () => {
       toast.error(t('settings.limitInvalid'));
       return;
     }
+    if (cardTypes.length === 0) {
+      toast.error(t('settings.cardTypesInvalid'));
+      return;
+    }
     setSaving(true);
     try {
-      await updateProfile({ daily_new_limit: value, timezone: timezone.trim() });
+      await updateProfile({
+        daily_new_limit: value,
+        timezone: timezone.trim(),
+        card_types: cardTypes,
+      });
       // Due counts and stats depend on both values.
       queryClient.invalidateQueries();
       toast.success(t('settings.saved'));
@@ -90,6 +101,30 @@ const StudySettings = () => {
         </div>
         <p className="mt-1.5 text-xs text-muted">{t('settings.detected', { tz: detected })}</p>
       </div>
+      <fieldset aria-describedby="card-types-hint">
+        <legend className="mb-1.5 block text-xs text-muted">{t('settings.cardTypes')}</legend>
+        <div className="space-y-1.5">
+          {CARD_TYPES.map((type) => (
+            <label key={type} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={cardTypes.includes(type)}
+                onChange={(e) =>
+                  setCardTypes((prev) =>
+                    e.target.checked
+                      ? CARD_TYPES.filter((item) => item === type || prev.includes(item))
+                      : prev.filter((item) => item !== type)
+                  )
+                }
+              />
+              {t(`settings.cardType.${type}`)}
+            </label>
+          ))}
+        </div>
+        <p id="card-types-hint" className="mt-1.5 text-xs text-muted">
+          {t('settings.cardTypesHint')}
+        </p>
+      </fieldset>
       <button type="submit" className="btn-primary" disabled={saving}>
         {saving ? t('common.saving') : t('common.save')}
       </button>

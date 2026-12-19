@@ -42,9 +42,11 @@ def _reviews_by_word(user, words):
     word_ids = [word.id for word in words]
     if not word_ids:
         return {}
+    # A word's schedule shown in lists is its recognition card's.
     reviews = Review.query.filter(
         Review.user_id == user.id,
         Review.word_id.in_(word_ids),
+        Review.card_type == 'recognition',
     ).all()
     return {review.word_id: review for review in reviews}
 
@@ -270,7 +272,9 @@ def get_word(user, word_id):
     word = _owned_word(user, word_id)
     if word is None:
         return json_error('Word not found', 404)
-    review = Review.query.filter_by(user_id=user.id, word_id=word.id).first()
+    review = Review.query.filter_by(
+        user_id=user.id, word_id=word.id, card_type='recognition'
+    ).first()
     return jsonify(word=word.to_dict(review))
 
 
@@ -296,7 +300,9 @@ def update_word(user, word_id):
         db.session.rollback()
         return json_error('This word is already in the list', 409)
 
-    review = Review.query.filter_by(user_id=user.id, word_id=word.id).first()
+    review = Review.query.filter_by(
+        user_id=user.id, word_id=word.id, card_type='recognition'
+    ).first()
     return jsonify(word=word.to_dict(review))
 
 
@@ -450,6 +456,7 @@ def user_stats(user):
         db.session.query(func.count(Review.id))
         .filter(
             Review.user_id == user.id,
+            Review.card_type.in_(user.card_types),
             Review.due_date <= now_utc,
             Review.last_reviewed.isnot(None),
         )
@@ -458,7 +465,11 @@ def user_stats(user):
     )
     new_cards = (
         db.session.query(func.count(Review.id))
-        .filter(Review.user_id == user.id, Review.last_reviewed.is_(None))
+        .filter(
+            Review.user_id == user.id,
+            Review.card_type.in_(user.card_types),
+            Review.last_reviewed.is_(None),
+        )
         .scalar()
         or 0
     )

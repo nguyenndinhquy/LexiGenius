@@ -4,10 +4,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { reviewApi } from '../api';
 import { useI18n } from '../i18n';
 import { queryKeys } from '../lib/queryClient';
-import { formatInterval } from '../lib/format';
+import { formatInterval, isCorrectAnswer } from '../lib/format';
+import { TYPED_CARD_TYPES, effectiveCardType } from '../lib/cloze';
+import { speak } from '../lib/speech';
 import { useLists } from '../hooks/queries';
 import { errorText, useApiErrorToast } from '../hooks/useApiError';
 import SpeakButton from '../components/vocabulary/SpeakButton';
+import { CardBack, CardBadges, LeechNotice, TypedPrompt } from '../components/review/CardParts';
 
 export const RATINGS = [
   { rating: 1, key: '1', label: 'review.again' },
@@ -44,6 +47,9 @@ const Flashcards = () => {
   const [done, setDone] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [grading, setGrading] = useState(false);
+  // Typed cards: what the learner typed and whether it matched ({ correct, answer }).
+  const [answer, setAnswer] = useState('');
+  const [result, setResult] = useState(null);
   const cardRef = useRef(null);
   // Cards reviewed so far, carried over when the next batch is fetched mid-session.
   const carriedDone = useRef(null);
@@ -60,6 +66,17 @@ const Flashcards = () => {
 
   const card = queue[0];
   const total = done + queue.length;
+  const cardType = effectiveCardType(card);
+  const typed = TYPED_CARD_TYPES.includes(cardType);
+  // A typed answer suggests a grade (wrong: Again, right: Good); the learner can still pick another.
+  const suggested = result ? (result.correct ? 3 : 1) : null;
+
+  // Every new card starts with an empty answer; listening cards play their word.
+  useEffect(() => {
+    setAnswer('');
+    setResult(null);
+    if (card && cardType === 'listening') speak(card.word.word);
+  }, [card, cardType]);
 
   // The API returns due cards one page at a time; fetch the next page when this one runs out.
   const hasMoreDue =
@@ -72,6 +89,24 @@ const Flashcards = () => {
   }, [card, done, hasMoreDue, isFetching, refetch]);
 
   const flip = useCallback(() => setIsFlipped((prev) => !prev), []);
+
+  const checkAnswer = (event) => {
+    event.preventDefault();
+    if (!card || !answer.trim()) return;
+    setResult({ correct: isCorrectAnswer(answer, card.word.word), answer: answer.trim() });
+    setIsFlipped(true);
+  };
+
+  // "Show answer" without typing counts as not remembered: Again is suggested.
+  const revealAnswer = () => {
+    setResult({ correct: false, answer: '', skipped: true });
+    setIsFlipped(true);
+  };
+
+  // Keep keyboard flow on the card once the answer form disappears.
+  useEffect(() => {
+    if (typed && isFlipped) cardRef.current?.focus();
+  }, [typed, isFlipped]);
 
   const grade = useCallback(
     async (rating) => {
@@ -88,7 +123,7 @@ const Flashcards = () => {
         setDone((count) => count + 1);
         setIsFlipped(false);
         cardRef.current?.focus();
-        ['stats', 'progress', 'words'].forEach((key) =>
+        ['stats', 'progress', 'leeches', 'words'].forEach((key) =>
           queryClient.invalidateQueries({ queryKey: [key] })
         );
       } catch (err) {
@@ -107,7 +142,13 @@ const Flashcards = () => {
       if (event.key === ' ' || event.key === 'Enter') {
         if (handlesActivation(event.target)) return;
         event.preventDefault();
-        flip();
+        if (typed && isFlipped) {
+          // Enter accepts the suggested grade; a typed card does not flip back.
+          if (event.key === 'Enter' && suggested) grade(suggested);
+          return;
+        }
+        if (typed) revealAnswer();
+        else flip();
         return;
       }
       const match = RATINGS.find((r) => r.key === event.key);
@@ -115,7 +156,7 @@ const Flashcards = () => {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [card, flip, grade]);
+  }, [card, flip, grade, typed, isFlipped, suggested]);
 
   const listPicker = lists.length > 0 && (
     <div className="flex items-center gap-2">
@@ -223,48 +264,86 @@ const Flashcards = () => {
         </div>
       </div>
 
-      <div className="relative">
-        <button
-          ref={cardRef}
-          type="button"
-          onClick={flip}
-          aria-pressed={isFlipped}
-          aria-label={
-            isFlipped ? t('review.hideAnswer') : t('review.showAnswer', { word: word.word })
-          }
-          className="flex min-h-72 w-full flex-col items-center justify-center rounded-lg border border-line bg-surface p-10 text-center hover:border-muted/50"
-        >
-          {card.is_new && (
-            <span className="absolute left-4 top-4 rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium uppercase text-accent">
-              {t('review.newBadge')}
-            </span>
-          )}
-          <span className="text-4xl font-semibold tracking-tight">{word.word}</span>
-          {word.ipa && <span className="mt-2 text-muted">{word.ipa}</span>}
-          {isFlipped ? (
-            <span
-              key="back"
-              className="mt-6 block max-w-md animate-[fade_150ms_ease-out]"
-              aria-live="polite"
-            >
-              <span className="block text-lg leading-relaxed">
-                {word.definition || t('word.noDefinition')}
-              </span>
-              {word.meaning_vi && <span className="mt-2 block text-accent">{word.meaning_vi}</span>}
-              {word.example && (
-                <span className="mt-4 block italic text-muted">“{word.example}”</span>
-              )}
-            </span>
-          ) : (
-            <span className="mt-6 text-xs text-muted">{t('review.revealHint')}</span>
-          )}
-        </button>
-        <SpeakButton text={word.word} className="absolute right-3 top-3" />
-      </div>
+      {typed ? (
+        <div className="relative">
+          <div
+            ref={cardRef}
+            tabIndex={-1}
+            className="flex min-h-72 w-full flex-col items-center justify-center rounded-lg border border-line bg-surface p-10 text-center outline-none"
+          >
+            <CardBadges card={card} cardType={cardType} />
+            {isFlipped ? (
+              <>
+                <span className="text-4xl font-semibold tracking-tight">{word.word}</span>
+                {word.ipa && <span className="mt-2 text-muted">{word.ipa}</span>}
+                <CardBack card={card} result={result} />
+              </>
+            ) : (
+              <TypedPrompt word={word} cardType={cardType} />
+            )}
+          </div>
+          {isFlipped && <SpeakButton text={word.word} className="absolute right-3 top-3" />}
+        </div>
+      ) : (
+        <div className="relative">
+          <button
+            ref={cardRef}
+            type="button"
+            onClick={flip}
+            aria-pressed={isFlipped}
+            aria-label={
+              isFlipped ? t('review.hideAnswer') : t('review.showAnswer', { word: word.word })
+            }
+            className="flex min-h-72 w-full flex-col items-center justify-center rounded-lg border border-line bg-surface p-10 text-center hover:border-muted/50"
+          >
+            <CardBadges card={card} cardType={cardType} />
+            <span className="text-4xl font-semibold tracking-tight">{word.word}</span>
+            {word.ipa && <span className="mt-2 text-muted">{word.ipa}</span>}
+            {isFlipped ? (
+              <CardBack card={card} result={null} />
+            ) : (
+              <span className="mt-6 text-xs text-muted">{t('review.revealHint')}</span>
+            )}
+          </button>
+          <SpeakButton text={word.word} className="absolute right-3 top-3" />
+        </div>
+      )}
+
+      {isFlipped && <LeechNotice card={card} />}
+
+      {typed && !isFlipped && (
+        <form onSubmit={checkAnswer} className="mt-6 flex gap-2">
+          <label htmlFor="review-answer" className="sr-only">
+            {t('practice.answer')}
+          </label>
+          <input
+            id="review-answer"
+            key={card.id}
+            autoFocus
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            className="input"
+          />
+          <button type="submit" className="btn-primary" disabled={!answer.trim()}>
+            {t('practice.check')}
+          </button>
+          <button type="button" onClick={revealAnswer} className="btn-ghost whitespace-nowrap">
+            {t('review.dontKnow')}
+          </button>
+        </form>
+      )}
 
       <div className="mt-6 min-h-12">
         {isFlipped && (
           <div className="grid grid-cols-4 gap-2" role="group" aria-label={t('review.rate')}>
+            {suggested && (
+              <span id="suggested-rating" className="sr-only">
+                {t('review.suggested')}
+              </span>
+            )}
             {RATINGS.map((r) => (
               <button
                 key={r.rating}
@@ -272,7 +351,8 @@ const Flashcards = () => {
                 disabled={grading}
                 onClick={() => grade(r.rating)}
                 aria-keyshortcuts={r.key}
-                className="btn-ghost flex-col gap-0 py-1.5"
+                aria-describedby={suggested === r.rating ? 'suggested-rating' : undefined}
+                className={`btn-ghost flex-col gap-0 py-1.5 ${suggested === r.rating ? 'border-accent ring-1 ring-accent' : ''}`}
               >
                 <span>{t(r.label)}</span>
                 <span className="text-[10px] text-muted">

@@ -18,14 +18,17 @@ from ..extensions import db
 from ..models import AiCache
 
 # Bump when prompts or schemas change so stale cache entries are ignored.
-PROMPT_VERSION = 'v2'
+PROMPT_VERSION = 'v3'
 
 STUDY_PACK_PROMPT = (
     'You write English vocabulary study material for Vietnamese learners. '
     'For the given word provide: the IPA pronunciation (US, between slashes), '
     'the part of speech, a one-sentence English definition, a short Vietnamese meaning, '
     'one natural example sentence that uses the word, up to 4 synonyms and up to 4 antonyms '
-    '(empty lists if none fit), and exactly 3 multiple-choice questions that check the meaning. '
+    '(empty lists if none fit), a mnemonic: one short memory hook in Vietnamese that links the '
+    'word to something a Vietnamese speaker already knows (a similar-sounding Vietnamese word, '
+    'a vivid image, or a word root), '
+    'and exactly 3 multiple-choice questions that check the meaning. '
     'Each question has exactly 4 options, one correct option given by answer_index (0-3), '
     'and a one-sentence explanation. Vary the position of the correct option.'
 )
@@ -67,6 +70,7 @@ class _StudyPack(BaseModel):
     example: str
     synonyms: list[str]
     antonyms: list[str]
+    mnemonic: str
     questions: list[_Question]
 
 
@@ -182,6 +186,7 @@ def clean_study_pack(word, data):
         'example': example,
         'synonyms': _string_list(data.get('synonyms')),
         'antonyms': _string_list(data.get('antonyms')),
+        'mnemonic': _text(data.get('mnemonic'), 500),
         'questions': questions,
     }
 

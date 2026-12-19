@@ -1,14 +1,15 @@
 from datetime import timedelta
 
 from flask import Blueprint, jsonify, request
-from sqlalchemy import case, func
-from sqlalchemy.orm import selectinload
+from sqlalchemy import and_, case, exists, func, or_, true
+from sqlalchemy.orm import aliased, selectinload
 
 from ..clock import utcnow
 from ..extensions import db
 from ..http import json_error, pagination_meta, parse_pagination, parse_schema
-from ..models import Review, ReviewLog, VocabList, Word
+from ..models import LEECH_THRESHOLD, Review, ReviewLog, VocabList, Word
 from ..schemas import ReviewGradeRequest
+from ..services.cards import enabled_clause, ensure_cards
 from ..services.dates import (
     as_date,
     local_date_expr,
@@ -16,7 +17,13 @@ from ..services.dates import (
     local_now,
     resolve_timezone,
 )
-from ..services.srs import AGAIN, apply_rating, preview_intervals, quality_to_rating
+from ..services.srs import (
+    AGAIN,
+    REVIEW_STATE,
+    apply_rating,
+    preview_intervals,
+    quality_to_rating,
+)
 from .auth import login_required
 
 review_bp = Blueprint('review', __name__)
@@ -37,10 +44,58 @@ def _new_cards_introduced_since(user, since_utc):
 
 
 def _user_reviews(user, list_id):
-    query = Review.query.filter(Review.user_id == user.id)
+    """The user's cards of the enabled types (optionally in one list)."""
+    query = (
+        Review.query.join(Word, Review.word_id == Word.id)
+        .filter(Review.user_id == user.id)
+        .filter(enabled_clause(user))
+    )
     if list_id is not None:
-        query = query.join(Word, Review.word_id == Word.id).filter(Word.list_id == list_id)
+        query = query.filter(Word.list_id == list_id)
     return query
+
+
+def _not_buried(user, today_start):
+    """Bury siblings: skip a new or review card if another card of its word was studied today.
+
+    Seeing one direction of a word (word -> meaning) gives away the answer to the other
+    (meaning -> word), so the sibling waits until tomorrow. Learning steps are not buried.
+    """
+    sibling = aliased(Review)
+    studied_today = exists().where(
+        sibling.user_id == user.id,
+        sibling.word_id == Review.word_id,
+        sibling.id != Review.id,
+        sibling.last_reviewed >= today_start,
+    )
+    is_learning_step = and_(Review.last_reviewed.isnot(None), Review.state != REVIEW_STATE)
+    return or_(is_learning_step, ~studied_today)
+
+
+def _recognition_first(user):
+    """A new word is first met as a recognition card; its other cards come after."""
+    if 'recognition' not in user.card_types:
+        return true()
+    recognition = aliased(Review)
+    return or_(
+        Review.card_type == 'recognition',
+        exists().where(
+            recognition.user_id == user.id,
+            recognition.word_id == Review.word_id,
+            recognition.card_type == 'recognition',
+            recognition.last_reviewed.isnot(None),
+        ),
+    )
+
+
+def _one_card_per_word(reviews):
+    seen = set()
+    kept = []
+    for review in reviews:
+        if review.word_id not in seen:
+            seen.add(review.word_id)
+            kept.append(review)
+    return kept
 
 
 def _review_payload(review, now):
@@ -69,6 +124,7 @@ def due_reviews(user):
     except ValueError as exc:
         return json_error(str(exc), 400)
 
+    ensure_cards(user)
     now = utcnow()
     today_start = local_day_start_utc(tz_name, local_now(tz_name).date())
     new_limit = user.daily_new_limit if user.daily_new_limit is not None else 20
@@ -77,8 +133,13 @@ def due_reviews(user):
     due_query = _user_reviews(user, list_id).filter(
         Review.last_reviewed.isnot(None),
         Review.due_date <= now,
+        _not_buried(user, today_start),
     )
-    new_query = _user_reviews(user, list_id).filter(Review.last_reviewed.is_(None))
+    new_query = _user_reviews(user, list_id).filter(
+        Review.last_reviewed.is_(None),
+        _not_buried(user, today_start),
+        _recognition_first(user),
+    )
 
     due_total = due_query.count()
     new_available = new_query.count()
@@ -99,11 +160,18 @@ def due_reviews(user):
     if slots > 0 and new_offset < new_total:
         reviews += (
             new_query.options(selectinload(Review.card).selectinload(Word.questions))
-            .order_by(Review.id.asc())
+            .order_by(
+                case((Review.card_type == 'recognition', 0), else_=1),
+                Review.word_id.asc(),
+                Review.id.asc(),
+            )
             .offset(new_offset)
             .limit(min(slots, new_total - new_offset))
             .all()
         )
+
+    # Two directions of one word in a batch would give each other away.
+    reviews = _one_card_per_word(reviews)
 
     return jsonify(
         reviews=[_review_payload(r, now) for r in reviews],
@@ -134,6 +202,8 @@ def grade_review(user, review_id):
     state_before = review.state
     now = utcnow()
     apply_rating(review, rating, now)
+    if not was_new and state_before == REVIEW_STATE and rating == AGAIN:
+        review.lapses = (review.lapses or 0) + 1
 
     passed = rating != AGAIN
     if review.card is not None:
@@ -154,6 +224,20 @@ def grade_review(user, review_id):
     db.session.commit()
     # Intervals let the client re-queue short-interval (learning) cards within the session.
     return jsonify(review=_review_payload(review, now))
+
+
+@review_bp.get('/leeches')
+@login_required
+def leeches(user):
+    """Cards forgotten again and again: they need a mnemonic or a new example, not more drills."""
+    rows = (
+        Review.query.options(selectinload(Review.card).selectinload(Word.questions))
+        .filter(Review.user_id == user.id, Review.lapses >= LEECH_THRESHOLD)
+        .order_by(Review.lapses.desc(), Review.id.asc())
+        .limit(100)
+        .all()
+    )
+    return jsonify(reviews=[r.to_dict() for r in rows], threshold=LEECH_THRESHOLD)
 
 
 @review_bp.get('/stats')

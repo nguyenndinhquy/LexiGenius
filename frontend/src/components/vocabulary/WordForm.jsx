@@ -12,6 +12,7 @@ const EMPTY = {
   definition: '',
   meaning_vi: '',
   example: '',
+  mnemonic: '',
   synonyms: '',
   antonyms: '',
 };
@@ -44,6 +45,7 @@ const WordForm = ({ lists, defaultListId, onClose }) => {
       definition: pack.definition || prev.definition,
       meaning_vi: pack.meaning_vi || prev.meaning_vi,
       example: pack.example || prev.example,
+      mnemonic: pack.mnemonic || prev.mnemonic,
       synonyms: pack.synonyms?.length ? pack.synonyms.join(', ') : prev.synonyms,
       antonyms: pack.antonyms?.length ? pack.antonyms.join(', ') : prev.antonyms,
     }));
@@ -60,6 +62,7 @@ const WordForm = ({ lists, defaultListId, onClose }) => {
       definition: fields.definition.trim(),
       meaning_vi: fields.meaning_vi.trim(),
       example: fields.example.trim(),
+      mnemonic: fields.mnemonic.trim(),
       synonyms: parseTermList(fields.synonyms),
       antonyms: parseTermList(fields.antonyms),
     };
@@ -151,6 +154,13 @@ const WordForm = ({ lists, defaultListId, onClose }) => {
         label={t('word.example')}
         value={fields.example}
         onChange={set('example')}
+      />
+      <Field
+        id="word-mnemonic"
+        label={t('word.mnemonic')}
+        value={fields.mnemonic}
+        onChange={set('mnemonic')}
+        placeholder={t('word.mnemonicHint')}
       />
       <div className="grid gap-3 sm:grid-cols-2">
         <Field

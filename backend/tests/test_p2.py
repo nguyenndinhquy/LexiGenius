@@ -133,6 +133,7 @@ def test_word_ai_fields_and_quiz(client, auth_headers):
         meaning_vi='kiên cường',
         synonyms=['tough', 'hardy'],
         antonyms=['fragile'],
+        mnemonic='Re-zi: bật lại như lò xo.',
         questions=[QUESTION],
     )
     assert word['ipa'] == '/rɪˈzɪliənt/'
@@ -212,6 +213,7 @@ def test_ai_generate_uses_cache(client, auth_headers, fake_llm, app):
         example='She is resilient.',
         synonyms=['tough'],
         antonyms=['fragile'],
+        mnemonic='Re-zi: bật lại như lò xo.',
         questions=[llm_service._Question(**QUESTION)],
     )
     completions = fake_llm(parsed)

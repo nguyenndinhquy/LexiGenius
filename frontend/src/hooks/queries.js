@@ -35,6 +35,13 @@ export function useProgress() {
   });
 }
 
+export function useLeeches() {
+  return useQuery({
+    queryKey: queryKeys.leeches,
+    queryFn: async () => (await reviewApi.getLeeches()) || { reviews: [], threshold: 8 },
+  });
+}
+
 export function useDecks(enabled = true) {
   return useQuery({
     queryKey: queryKeys.decks,
@@ -49,7 +56,7 @@ export function useInvalidateVocabulary() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all(
-      ['lists', 'words', 'stats', 'due', 'progress', 'quiz'].map((key) =>
+      ['lists', 'words', 'stats', 'due', 'progress', 'leeches', 'quiz'].map((key) =>
         queryClient.invalidateQueries({ queryKey: [key] })
       )
     );

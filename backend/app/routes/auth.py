@@ -217,6 +217,8 @@ def update_me(user):
         user.timezone = payload.timezone
     if payload.daily_new_limit is not None:
         user.daily_new_limit = payload.daily_new_limit
+    if payload.card_types is not None:
+        user.card_types = payload.card_types
     db.session.commit()
     return jsonify(user=user.to_dict())
 

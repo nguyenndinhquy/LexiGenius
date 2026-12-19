@@ -13,7 +13,9 @@ import zlib
 
 import genanki
 
-CSV_COLUMNS = ('word', 'ipa', 'definition', 'meaning_vi', 'example', 'synonyms', 'antonyms')
+CSV_COLUMNS = (
+    'word', 'ipa', 'definition', 'meaning_vi', 'example', 'synonyms', 'antonyms', 'mnemonic'
+)
 LIST_SEPARATOR = ';'
 
 MAX_APKG_UNCOMPRESSED = 50 * 1024 * 1024
@@ -68,6 +70,7 @@ def _word_row(word):
         'example': word.example or '',
         'synonyms': LIST_SEPARATOR.join(word.synonyms or []),
         'antonyms': LIST_SEPARATOR.join(word.antonyms or []),
+        'mnemonic': word.mnemonic or '',
     }
 
 
@@ -137,6 +140,7 @@ def _row_to_word(row):
         'example': (row.get('example') or '').strip(),
         'synonyms': _split_list(row.get('synonyms')),
         'antonyms': _split_list(row.get('antonyms')),
+        'mnemonic': (row.get('mnemonic') or '').strip(),
     }
 
 
@@ -148,6 +152,7 @@ _HEADER_ALIASES = {
     'vi': 'meaning_vi',
     'example': 'example', 'ví dụ': 'example', 'sentence': 'example',
     'synonyms': 'synonyms', 'antonyms': 'antonyms',
+    'mnemonic': 'mnemonic', 'mẹo nhớ': 'mnemonic', 'memory hook': 'mnemonic',
 }
 
 

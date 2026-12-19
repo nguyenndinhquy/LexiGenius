@@ -4,6 +4,14 @@ from sqlalchemy import Index, UniqueConstraint, func
 from .clock import iso_utc, utcnow
 from .extensions import db
 
+# Kinds of flashcard a word can produce; each has its own FSRS schedule.
+# recognition: word -> meaning; production: meaning -> type the word;
+# cloze: example sentence with the word blanked; listening: hear the word -> type it.
+CARD_TYPES = ('recognition', 'production', 'cloze', 'listening')
+DEFAULT_CARD_TYPES = ('recognition', 'production')
+# A card forgotten this many times after it was learned is a "leech" (Anki's default).
+LEECH_THRESHOLD = 8
+
 
 class User(db.Model):
     __tablename__ = 'users'
@@ -14,6 +22,14 @@ class User(db.Model):
     is_verified = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     timezone = db.Column(db.String(64), nullable=False, default='UTC', server_default='UTC')
     daily_new_limit = db.Column(db.Integer, nullable=False, default=20, server_default='20')
+    # Comma-separated subset of CARD_TYPES the user studies.
+    card_types_raw = db.Column(
+        'card_types',
+        db.String(100),
+        nullable=False,
+        default=','.join(DEFAULT_CARD_TYPES),
+        server_default=','.join(DEFAULT_CARD_TYPES),
+    )
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     lists = db.relationship(
@@ -42,6 +58,16 @@ class User(db.Model):
         except (ValueError, TypeError):
             return False
 
+    @property
+    def card_types(self):
+        chosen = {t for t in (self.card_types_raw or '').split(',') if t in CARD_TYPES}
+        return [t for t in CARD_TYPES if t in chosen] or list(DEFAULT_CARD_TYPES)
+
+    @card_types.setter
+    def card_types(self, values):
+        chosen = {t for t in values or () if t in CARD_TYPES}
+        self.card_types_raw = ','.join(t for t in CARD_TYPES if t in chosen)
+
     def to_dict(self):
         return {
             'id': self.id,
@@ -49,6 +75,7 @@ class User(db.Model):
             'is_verified': bool(self.is_verified),
             'timezone': self.timezone or 'UTC',
             'daily_new_limit': int(self.daily_new_limit if self.daily_new_limit is not None else 20),
+            'card_types': self.card_types,
             'created_at': iso_utc(self.created_at),
         }
 
@@ -106,6 +133,8 @@ class Word(db.Model):
     example = db.Column(db.Text, nullable=False, default='')
     ipa = db.Column(db.String(120), nullable=False, default='', server_default='')
     meaning_vi = db.Column(db.Text, nullable=False, default='', server_default='')
+    # A memory hook (keyword method / personal association), shown on the card's back.
+    mnemonic = db.Column(db.Text, nullable=False, default='', server_default='')
     synonyms = db.Column(db.JSON, nullable=False, default=list)
     antonyms = db.Column(db.JSON, nullable=False, default=list)
     is_favorite = db.Column(db.Boolean, nullable=False, default=False)
@@ -138,6 +167,7 @@ class Word(db.Model):
             'example': self.example or '',
             'ipa': self.ipa or '',
             'meaning_vi': self.meaning_vi or '',
+            'mnemonic': self.mnemonic or '',
             'synonyms': list(self.synonyms or []),
             'antonyms': list(self.antonyms or []),
             'questions': [q.to_dict() for q in self.questions],
@@ -183,7 +213,7 @@ class QuizQuestion(db.Model):
 class Review(db.Model):
     __tablename__ = 'reviews'
     __table_args__ = (
-        UniqueConstraint('user_id', 'word_id', name='uq_review_user_word'),
+        UniqueConstraint('user_id', 'word_id', 'card_type', name='uq_review_user_word_type'),
         Index('ix_reviews_user_due_date', 'user_id', 'due_date'),
     )
 
@@ -200,6 +230,9 @@ class Review(db.Model):
         nullable=False,
         index=True,
     )
+    card_type = db.Column(
+        db.String(16), nullable=False, default='recognition', server_default='recognition'
+    )
     ease = db.Column(db.Float, nullable=False, default=2.5)
     interval = db.Column(db.Integer, nullable=False, default=0)
     repetitions = db.Column(db.Integer, nullable=False, default=0)
@@ -211,6 +244,8 @@ class Review(db.Model):
     step = db.Column(db.Integer, nullable=True, default=0)
     stability = db.Column(db.Float, nullable=True)
     difficulty = db.Column(db.Float, nullable=True)
+    # Times the card was forgotten (rated Again) after reaching the Review state.
+    lapses = db.Column(db.Integer, nullable=False, default=0, server_default='0')
 
     user = db.relationship('User', back_populates='reviews')
     card = db.relationship('Word', back_populates='reviews')
@@ -219,6 +254,7 @@ class Review(db.Model):
         return {
             'id': self.id,
             'word_id': self.word_id,
+            'card_type': self.card_type or 'recognition',
             'ease': self.ease,
             'interval': self.interval,
             'repetitions': self.repetitions,
@@ -228,6 +264,8 @@ class Review(db.Model):
             'state': self.state,
             'stability': self.stability,
             'difficulty': self.difficulty,
+            'lapses': int(self.lapses or 0),
+            'is_leech': int(self.lapses or 0) >= LEECH_THRESHOLD,
             'word': self.card.to_dict() if self.card is not None else None,
         }
 

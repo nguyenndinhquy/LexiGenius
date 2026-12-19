@@ -12,6 +12,8 @@ from ..clock import utcnow
 
 AGAIN, HARD, GOOD, EASY = (int(r) for r in (Rating.Again, Rating.Hard, Rating.Good, Rating.Easy))
 RATINGS = (AGAIN, HARD, GOOD, EASY)
+# Review.state values (FSRS State): 1 learning, 2 review, 3 relearning.
+REVIEW_STATE = int(State.Review)
 
 _scheduler = Scheduler(desired_retention=0.9, enable_fuzzing=True)
 # Previews are shown on the grade buttons; without fuzz they are stable.
