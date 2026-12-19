@@ -3,19 +3,23 @@ import { useI18n } from '../../i18n';
 import { parseTermList } from '../../lib/format';
 import { useCreateWord } from '../../hooks/queries';
 import { useApiErrorToast } from '../../hooks/useApiError';
+import { CEFR_LEVELS, TOPICS } from '../../lib/vocab';
 import { useToast } from '../ui/Toast';
 import AiPanel from './AiPanel';
 
-const EMPTY = {
-  word: '',
-  ipa: '',
-  definition: '',
-  meaning_vi: '',
-  example: '',
-  mnemonic: '',
-  synonyms: '',
-  antonyms: '',
-};
+const TEXT_FIELDS = [
+  'word',
+  'ipa',
+  'definition',
+  'meaning_vi',
+  'example',
+  'mnemonic',
+  'level',
+  'topic',
+];
+// Edited as comma-separated text, sent as arrays.
+const LIST_FIELDS = ['synonyms', 'antonyms', 'word_family'];
+const EMPTY = Object.fromEntries([...TEXT_FIELDS, ...LIST_FIELDS].map((key) => [key, '']));
 
 const Field = ({ id, label, ...props }) => (
   <div>
@@ -38,17 +42,18 @@ const WordForm = ({ lists, defaultListId, onClose }) => {
 
   const set = (key) => (e) => setFields((prev) => ({ ...prev, [key]: e.target.value }));
 
+  // Fill every field the AI answered; keep what the learner typed elsewhere.
   const applyAi = (pack) => {
-    setFields((prev) => ({
-      ...prev,
-      ipa: pack.ipa || prev.ipa,
-      definition: pack.definition || prev.definition,
-      meaning_vi: pack.meaning_vi || prev.meaning_vi,
-      example: pack.example || prev.example,
-      mnemonic: pack.mnemonic || prev.mnemonic,
-      synonyms: pack.synonyms?.length ? pack.synonyms.join(', ') : prev.synonyms,
-      antonyms: pack.antonyms?.length ? pack.antonyms.join(', ') : prev.antonyms,
-    }));
+    setFields((prev) => {
+      const next = { ...prev };
+      TEXT_FIELDS.forEach((key) => {
+        if (key !== 'word' && pack[key]) next[key] = pack[key];
+      });
+      LIST_FIELDS.forEach((key) => {
+        if (pack[key]?.length) next[key] = pack[key].join(', ');
+      });
+      return next;
+    });
     setQuestions(Array.isArray(pack.questions) ? pack.questions : []);
     setSaveQuestions(true);
   };
@@ -56,16 +61,10 @@ const WordForm = ({ lists, defaultListId, onClose }) => {
   const submit = (e) => {
     e.preventDefault();
     if (!listId || !fields.word.trim()) return;
-    const payload = {
-      word: fields.word.trim(),
-      ipa: fields.ipa.trim(),
-      definition: fields.definition.trim(),
-      meaning_vi: fields.meaning_vi.trim(),
-      example: fields.example.trim(),
-      mnemonic: fields.mnemonic.trim(),
-      synonyms: parseTermList(fields.synonyms),
-      antonyms: parseTermList(fields.antonyms),
-    };
+    const payload = Object.fromEntries([
+      ...TEXT_FIELDS.map((key) => [key, fields[key].trim()]),
+      ...LIST_FIELDS.map((key) => [key, parseTermList(fields[key])]),
+    ]);
     if (saveQuestions && questions.length) {
       payload.questions = questions.map(({ question, options, answer_index, explanation }) => ({
         question,
@@ -92,7 +91,7 @@ const WordForm = ({ lists, defaultListId, onClose }) => {
     <form
       onSubmit={submit}
       aria-label={t('word.add')}
-      className="mb-6 space-y-3 rounded-lg border border-line bg-surface p-4"
+      className="mb-6 animate-enter space-y-3 rounded-lg border border-line bg-surface p-4"
     >
       {!defaultListId && (
         <div>
@@ -162,6 +161,40 @@ const WordForm = ({ lists, defaultListId, onClose }) => {
         onChange={set('mnemonic')}
         placeholder={t('word.mnemonicHint')}
       />
+      <div className="grid gap-3 sm:grid-cols-[8rem_1fr_1fr]">
+        <div>
+          <label htmlFor="word-level" className="mb-1 block text-xs text-muted">
+            {t('vocab.level')}
+          </label>
+          <select id="word-level" value={fields.level} onChange={set('level')} className="input">
+            <option value="">—</option>
+            {CEFR_LEVELS.map((level) => (
+              <option key={level} value={level}>
+                {level}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Field
+          id="word-topic"
+          label={t('vocab.topic')}
+          value={fields.topic}
+          onChange={set('topic')}
+          list="word-topic-options"
+        />
+        <datalist id="word-topic-options">
+          {TOPICS.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+        <Field
+          id="word-family"
+          label={t('word.family')}
+          value={fields.word_family}
+          onChange={set('word_family')}
+          placeholder={t('word.familyHint')}
+        />
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
           id="word-synonyms"

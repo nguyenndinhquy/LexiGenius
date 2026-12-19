@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../i18n';
+import LevelBadge from '../ui/LevelBadge';
 import { clozeParts } from '../../lib/cloze';
 import { speak } from '../../lib/speech';
 import Icon from '../Icon';
@@ -18,6 +19,7 @@ export const CardBadges = ({ card, cardType }) => {
       <span className="rounded bg-line/60 px-1.5 py-0.5 text-[10px] font-medium uppercase text-muted">
         {t(`review.type.${cardType}`)}
       </span>
+      <LevelBadge level={card.word?.level} />
     </span>
   );
 };

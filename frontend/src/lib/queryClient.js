@@ -21,9 +21,12 @@ export const queryKeys = {
   lists: ['lists'],
   words: (listId) => ['words', listId ?? 'all'],
   stats: ['stats'],
-  due: (listId) => ['due', listId ?? 'all'],
+  due: (listId, filters = {}) => ['due', listId ?? 'all', filters],
   progress: ['progress'],
   leeches: ['leeches'],
   decks: ['decks'],
   quiz: (listId) => ['quiz', listId ?? 'all'],
+  facets: (listId) => ['facets', listId ?? 'all'],
+  related: (wordId) => ['related', wordId],
+  articles: (params) => ['articles', params],
 };

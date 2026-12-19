@@ -16,6 +16,7 @@ const PATHS = {
   download: 'M12 4v12m0 0l-5-5m5 5l5-5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3',
   trash: 'M4 7h16M10 11v6M14 11v6M5 7l1 12a1 1 0 001 1h10a1 1 0 001-1l1-12M9 7V4h6v3',
   menu: 'M4 6h16M4 12h16M4 18h16',
+  book: 'M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2zm0 0v13',
 };
 
 const Icon = ({ name, className = 'w-4 h-4', filled = false }) => (

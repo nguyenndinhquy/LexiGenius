@@ -156,6 +156,8 @@ export const vocabularyApi = {
   },
   getDecks: () => request('/vocabulary/decks'),
   importDeck: (slug) => request(`/vocabulary/decks/${slug}/import`, { method: 'POST' }),
+  getFacets: (params) => request('/vocabulary/facets', { params }),
+  getRelated: (wordId) => request(`/vocabulary/words/${wordId}/related`),
 };
 
 export const reviewApi = {
@@ -170,6 +172,13 @@ export const reviewApi = {
 export const aiApi = {
   generate: (word) => request('/ai/generate', { method: 'POST', body: { word } }),
   topicList: (payload) => request('/ai/topic-list', { method: 'POST', body: payload }),
+  classify: (listId) => request('/ai/classify', { method: 'POST', body: { list_id: listId } }),
+};
+
+export const readingApi = {
+  /** Real articles using one word (`word_id`) or a list's words (`list_id`, `level`, `topic`). */
+  articles: (params) => request('/reading/articles', { params }),
+  generate: (payload) => request('/reading/generate', { method: 'POST', body: payload }),
 };
 
 export default request;

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { reviewApi, vocabularyApi } from '../api';
+import { readingApi, reviewApi, vocabularyApi } from '../api';
 import { queryKeys } from '../lib/queryClient';
 
 export function useLists() {
@@ -51,13 +51,36 @@ export function useDecks(enabled = true) {
   });
 }
 
+export function useFacets(listId) {
+  return useQuery({
+    queryKey: queryKeys.facets(listId),
+    queryFn: () => vocabularyApi.getFacets({ list_id: listId }),
+  });
+}
+
+export function useRelated(wordId) {
+  return useQuery({
+    queryKey: queryKeys.related(wordId),
+    queryFn: () => vocabularyApi.getRelated(wordId),
+  });
+}
+
+/** Real articles using the words; the server caches searches for a day. */
+export function useArticles(params) {
+  return useQuery({
+    queryKey: queryKeys.articles(params),
+    queryFn: () => readingApi.articles(params),
+    staleTime: 10 * 60_000,
+  });
+}
+
 /** Invalidate everything derived from words/reviews after a change. */
 export function useInvalidateVocabulary() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all(
-      ['lists', 'words', 'stats', 'due', 'progress', 'leeches', 'quiz'].map((key) =>
-        queryClient.invalidateQueries({ queryKey: [key] })
+      ['lists', 'words', 'stats', 'due', 'progress', 'leeches', 'quiz', 'facets', 'related'].map(
+        (key) => queryClient.invalidateQueries({ queryKey: [key] })
       )
     );
 }
@@ -115,7 +138,15 @@ export function useUpdateWord() {
       if (context?.previous) patchCaches(context.previous.id, () => context.previous);
     },
     onSuccess: (updated) => patchCaches(updated.id, (w) => ({ ...w, ...updated })),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.stats }),
+    onSettled: (_data, _err, { patch }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.stats });
+      // Level, topic and links change how words are grouped.
+      const regroups = ['level', 'topic', 'word_family', 'synonyms', 'antonyms'];
+      if (regroups.some((key) => key in patch)) {
+        queryClient.invalidateQueries({ queryKey: ['facets'] });
+        queryClient.invalidateQueries({ queryKey: ['related'] });
+      }
+    },
   });
 }
 

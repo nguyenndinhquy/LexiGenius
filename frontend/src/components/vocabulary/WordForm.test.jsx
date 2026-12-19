@@ -23,6 +23,9 @@ const pack = {
   example: 'Children are often resilient.',
   synonyms: ['tough', 'hardy'],
   antonyms: ['fragile'],
+  level: 'B2',
+  topic: 'Feelings & personality',
+  word_family: ['resilience (n)', 'resiliently (adv)'],
   questions: [
     {
       question: 'Which word means able to recover quickly?',
@@ -53,6 +56,8 @@ describe('WordForm', () => {
     await waitFor(() => expect(screen.getByLabelText('IPA')).toHaveValue('/rɪˈzɪl.i.ənt/'));
     expect(screen.getByLabelText('Vietnamese meaning')).toHaveValue('kiên cường');
     expect(screen.getByLabelText(/Synonyms/)).toHaveValue('tough, hardy');
+    expect(screen.getByLabelText('Level')).toHaveValue('B2');
+    expect(screen.getByLabelText('Topic')).toHaveValue('Feelings & personality');
     expect(screen.getByText('From cache')).toBeInTheDocument();
     expect(
       screen.getByRole('checkbox', { name: 'Save 1 quiz question with this word' })
@@ -67,6 +72,9 @@ describe('WordForm', () => {
       meaning_vi: 'kiên cường',
       synonyms: ['tough', 'hardy'],
       antonyms: ['fragile'],
+      level: 'B2',
+      topic: 'Feelings & personality',
+      word_family: ['resilience (n)', 'resiliently (adv)'],
     });
     expect(payload.questions).toHaveLength(1);
   });

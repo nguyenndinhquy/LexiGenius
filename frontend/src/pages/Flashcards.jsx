@@ -7,9 +7,12 @@ import { queryKeys } from '../lib/queryClient';
 import { formatInterval, isCorrectAnswer } from '../lib/format';
 import { TYPED_CARD_TYPES, effectiveCardType } from '../lib/cloze';
 import { speak } from '../lib/speech';
-import { useLists } from '../hooks/queries';
+import { CEFR_LEVELS } from '../lib/vocab';
+import { useFacets, useLists } from '../hooks/queries';
 import { errorText, useApiErrorToast } from '../hooks/useApiError';
+import Skeleton from '../components/ui/Skeleton';
 import SpeakButton from '../components/vocabulary/SpeakButton';
+import Icon from '../components/Icon';
 import { CardBack, CardBadges, LeechNotice, TypedPrompt } from '../components/review/CardParts';
 
 export const RATINGS = [
@@ -33,15 +36,27 @@ const Flashcards = () => {
   const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const listId = searchParams.get('list');
+  const level = searchParams.get('level') || '';
+  const topic = searchParams.get('topic') || '';
   const queryClient = useQueryClient();
   const showError = useApiErrorToast();
   const { data: lists = [] } = useLists();
+  const { data: facets } = useFacets(listId);
 
   const dueQuery = useQuery({
-    queryKey: queryKeys.due(listId),
-    queryFn: () => reviewApi.getDue({ list_id: listId }),
+    queryKey: queryKeys.due(listId, { level, topic }),
+    queryFn: () => reviewApi.getDue({ list_id: listId, level, topic }),
     staleTime: 0,
   });
+
+  // Changing the deck clears level and topic, which may not exist in the new deck.
+  const setFilter = (key, value) =>
+    setSearchParams((prev) => {
+      const next = key === 'list' ? new URLSearchParams() : new URLSearchParams(prev);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    });
 
   const [queue, setQueue] = useState([]);
   const [done, setDone] = useState(0);
@@ -158,15 +173,16 @@ const Flashcards = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [card, flip, grade, typed, isFlipped, suggested]);
 
+  const levelOptions = CEFR_LEVELS.filter((l) => facets?.levels?.[l] > 0);
   const listPicker = lists.length > 0 && (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <label htmlFor="review-list" className="text-xs text-muted">
         {t('review.deck')}
       </label>
       <select
         id="review-list"
         value={listId || ''}
-        onChange={(e) => setSearchParams(e.target.value ? { list: e.target.value } : {})}
+        onChange={(e) => setFilter('list', e.target.value)}
         className="input w-auto py-1"
       >
         <option value="">{t('lists.all')}</option>
@@ -176,11 +192,45 @@ const Flashcards = () => {
           </option>
         ))}
       </select>
+      {(levelOptions.length > 0 || level) && (
+        <select
+          aria-label={t('vocab.level')}
+          value={level}
+          onChange={(e) => setFilter('level', e.target.value)}
+          className="input w-auto py-1"
+        >
+          <option value="">{t('vocab.allLevels')}</option>
+          {levelOptions.map((l) => (
+            <option key={l} value={l}>
+              {l}
+            </option>
+          ))}
+        </select>
+      )}
+      {(facets?.topics?.length > 0 || topic) && (
+        <select
+          aria-label={t('vocab.topic')}
+          value={topic}
+          onChange={(e) => setFilter('topic', e.target.value)}
+          className="input w-auto max-w-40 py-1"
+        >
+          <option value="">{t('vocab.allTopics')}</option>
+          {facets?.topics?.map((entry) => (
+            <option key={entry.topic} value={entry.topic}>
+              {entry.topic}
+            </option>
+          ))}
+        </select>
+      )}
     </div>
   );
 
   if (dueQuery.isLoading) {
-    return <div className="py-24 text-center text-muted">{t('common.loading')}</div>;
+    return (
+      <div className="mx-auto max-w-xl py-16">
+        <Skeleton lines={5} label={t('common.loading')} />
+      </div>
+    );
   }
 
   if (dueQuery.error) {
@@ -197,14 +247,24 @@ const Flashcards = () => {
   const counts = dueQuery.data?.counts;
 
   if (!card && hasMoreDue) {
-    return <div className="py-24 text-center text-muted">{t('common.loading')}</div>;
+    return (
+      <div className="mx-auto max-w-xl py-16">
+        <Skeleton lines={5} label={t('common.loading')} />
+      </div>
+    );
   }
 
   if (!card) {
     const limitReached = counts && counts.new_available > 0 && counts.new_remaining_today === 0;
     return (
-      <section className="mx-auto max-w-md py-16 text-center">
+      <section className="mx-auto max-w-md animate-enter py-16 text-center">
         <div className="mb-10 flex justify-center">{listPicker}</div>
+        <div
+          aria-hidden="true"
+          className="mx-auto mb-5 flex h-12 w-12 animate-float items-center justify-center rounded-full bg-accent/10 text-accent"
+        >
+          <Icon name="check" className="h-6 w-6" />
+        </div>
         <h1 className="text-xl font-semibold">
           {done > 0 ? t('review.complete') : t('review.nothingDue')}
         </h1>
@@ -272,15 +332,17 @@ const Flashcards = () => {
             className="flex min-h-72 w-full flex-col items-center justify-center rounded-lg border border-line bg-surface p-10 text-center outline-none"
           >
             <CardBadges card={card} cardType={cardType} />
-            {isFlipped ? (
-              <>
-                <span className="text-4xl font-semibold tracking-tight">{word.word}</span>
-                {word.ipa && <span className="mt-2 text-muted">{word.ipa}</span>}
-                <CardBack card={card} result={result} />
-              </>
-            ) : (
-              <TypedPrompt word={word} cardType={cardType} />
-            )}
+            <div key={card.id} className="flex animate-pop flex-col items-center">
+              {isFlipped ? (
+                <>
+                  <span className="text-4xl font-semibold tracking-tight">{word.word}</span>
+                  {word.ipa && <span className="mt-2 text-muted">{word.ipa}</span>}
+                  <CardBack card={card} result={result} />
+                </>
+              ) : (
+                <TypedPrompt word={word} cardType={cardType} />
+              )}
+            </div>
           </div>
           {isFlipped && <SpeakButton text={word.word} className="absolute right-3 top-3" />}
         </div>
@@ -294,16 +356,18 @@ const Flashcards = () => {
             aria-label={
               isFlipped ? t('review.hideAnswer') : t('review.showAnswer', { word: word.word })
             }
-            className="flex min-h-72 w-full flex-col items-center justify-center rounded-lg border border-line bg-surface p-10 text-center hover:border-muted/50"
+            className="flex min-h-72 w-full flex-col items-center justify-center rounded-lg border border-line bg-surface p-10 text-center hover:-translate-y-0.5 hover:border-muted/50 hover:shadow-sm active:translate-y-0"
           >
             <CardBadges card={card} cardType={cardType} />
-            <span className="text-4xl font-semibold tracking-tight">{word.word}</span>
-            {word.ipa && <span className="mt-2 text-muted">{word.ipa}</span>}
-            {isFlipped ? (
-              <CardBack card={card} result={null} />
-            ) : (
-              <span className="mt-6 text-xs text-muted">{t('review.revealHint')}</span>
-            )}
+            <span key={card.id} className="flex animate-pop flex-col items-center">
+              <span className="text-4xl font-semibold tracking-tight">{word.word}</span>
+              {word.ipa && <span className="mt-2 text-muted">{word.ipa}</span>}
+              {isFlipped ? (
+                <CardBack card={card} result={null} />
+              ) : (
+                <span className="mt-6 text-xs text-muted">{t('review.revealHint')}</span>
+              )}
+            </span>
           </button>
           <SpeakButton text={word.word} className="absolute right-3 top-3" />
         </div>

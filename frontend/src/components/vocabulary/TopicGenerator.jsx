@@ -5,6 +5,7 @@ import { errorText } from '../../hooks/useApiError';
 import { useBulkCreateWords } from '../../hooks/queries';
 import { useToast } from '../ui/Toast';
 import Icon from '../Icon';
+import LevelBadge from '../ui/LevelBadge';
 
 const LEVELS = ['beginner', 'intermediate', 'advanced'];
 
@@ -74,7 +75,7 @@ const TopicGenerator = ({ lists, defaultListId, onClose, onSaved }) => {
   return (
     <section
       aria-label={t('topic.title')}
-      className="mb-6 space-y-3 rounded-lg border border-line bg-surface p-4"
+      className="mb-6 animate-enter space-y-3 rounded-lg border border-line bg-surface p-4"
     >
       <div className="flex items-center justify-between">
         <h2 className="flex items-center gap-1.5 font-medium">
@@ -162,6 +163,7 @@ const TopicGenerator = ({ lists, defaultListId, onClose, onSaved }) => {
                   />
                   <span className="min-w-0">
                     <span className="font-medium">{w.word}</span>
+                    <LevelBadge level={w.level} className="ml-2 align-middle" />
                     {w.ipa && <span className="ml-2 text-xs text-muted">{w.ipa}</span>}
                     <span className="block text-xs text-muted">
                       {w.definition}
