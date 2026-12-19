@@ -12,6 +12,31 @@ DEFAULT_CARD_TYPES = ('recognition', 'production')
 # A card forgotten this many times after it was learned is a "leech" (Anki's default).
 LEECH_THRESHOLD = 8
 
+# Common European Framework levels, easiest first.
+CEFR_LEVELS = ('A1', 'A2', 'B1', 'B2', 'C1', 'C2')
+# Topics the AI picks from, so lists group cleanly. Users may still type their own.
+TOPICS = (
+    'Daily life',
+    'Food & drink',
+    'Home',
+    'Travel',
+    'Work & business',
+    'Money & finance',
+    'Education',
+    'Science',
+    'Technology',
+    'Health',
+    'Environment',
+    'Society',
+    'Politics & law',
+    'Arts & culture',
+    'Media',
+    'Sports',
+    'Feelings & personality',
+    'Relationships',
+    'Academic',
+)
+
 
 class User(db.Model):
     __tablename__ = 'users'
@@ -135,6 +160,11 @@ class Word(db.Model):
     meaning_vi = db.Column(db.Text, nullable=False, default='', server_default='')
     # A memory hook (keyword method / personal association), shown on the card's back.
     mnemonic = db.Column(db.Text, nullable=False, default='', server_default='')
+    # CEFR level (A1-C2), or '' when unknown.
+    level = db.Column(db.String(2), nullable=False, default='', server_default='')
+    topic = db.Column(db.String(60), nullable=False, default='', server_default='')
+    # Other forms of the word, e.g. ["decide (v)", "decision (n)", "decisive (adj)"].
+    word_family = db.Column(db.JSON, nullable=False, default=list, server_default='[]')
     synonyms = db.Column(db.JSON, nullable=False, default=list)
     antonyms = db.Column(db.JSON, nullable=False, default=list)
     is_favorite = db.Column(db.Boolean, nullable=False, default=False)
@@ -168,6 +198,9 @@ class Word(db.Model):
             'ipa': self.ipa or '',
             'meaning_vi': self.meaning_vi or '',
             'mnemonic': self.mnemonic or '',
+            'level': self.level or '',
+            'topic': self.topic or '',
+            'word_family': list(self.word_family or []),
             'synonyms': list(self.synonyms or []),
             'antonyms': list(self.antonyms or []),
             'questions': [q.to_dict() for q in self.questions],

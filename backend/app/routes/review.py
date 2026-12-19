@@ -25,6 +25,7 @@ from ..services.srs import (
     quality_to_rating,
 )
 from .auth import login_required
+from .vocabulary import filter_words
 
 review_bp = Blueprint('review', __name__)
 
@@ -52,7 +53,8 @@ def _user_reviews(user, list_id):
     )
     if list_id is not None:
         query = query.filter(Word.list_id == list_id)
-    return query
+    # ``?level=`` / ``?topic=``: study one slice of the vocabulary.
+    return filter_words(query)
 
 
 def _not_buried(user, today_start):
@@ -109,7 +111,8 @@ def _review_payload(review, now):
 def due_reviews(user):
     """Cards to study now: due reviews first, then new cards up to the daily limit.
 
-    Query: ``list_id`` (study one list only), ``limit``/``offset`` (pagination).
+    Query: ``list_id`` (study one list only), ``level``/``topic`` (study one CEFR level or
+    topic), ``limit``/``offset`` (pagination).
     """
     params, err = parse_pagination()
     if err is not None:

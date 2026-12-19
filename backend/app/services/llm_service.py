@@ -15,10 +15,11 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
-from ..models import AiCache
+from ..models import CEFR_LEVELS, TOPICS, AiCache
+from .articles import word_pattern
 
 # Bump when prompts or schemas change so stale cache entries are ignored.
-PROMPT_VERSION = 'v3'
+PROMPT_VERSION = 'v4'
 
 STUDY_PACK_PROMPT = (
     'You write English vocabulary study material for Vietnamese learners. '
@@ -28,6 +29,10 @@ STUDY_PACK_PROMPT = (
     '(empty lists if none fit), a mnemonic: one short memory hook in Vietnamese that links the '
     'word to something a Vietnamese speaker already knows (a similar-sounding Vietnamese word, '
     'a vivid image, or a word root), '
+    'the CEFR level of its most common meaning (one of A1, A2, B1, B2, C1, C2), '
+    'the best topic from this list: ' + ', '.join(TOPICS) + ', '
+    'the word family: up to 6 other common forms written as "form (part of speech)", '
+    'e.g. "decision (n)", not including the word itself (empty list if none), '
     'and exactly 3 multiple-choice questions that check the meaning. '
     'Each question has exactly 4 options, one correct option given by answer_index (0-3), '
     'and a one-sentence explanation. Vary the position of the correct option.'
@@ -37,8 +42,29 @@ TOPIC_LIST_PROMPT = (
     'You build English vocabulary lists for Vietnamese learners. '
     'Given a topic, a target level and a word count, return a short list name, '
     'a one-sentence description and exactly that many distinct, useful words or short phrases '
-    'for the topic at that level. For each word give the IPA pronunciation (US, between slashes), '
-    'a one-sentence English definition, a short Vietnamese meaning and one example sentence.'
+    'for the topic at that level. Also pick the closest topic from this list: '
+    + ', '.join(TOPICS)
+    + '. For each word give the IPA pronunciation (US, between slashes), '
+    'a one-sentence English definition, a short Vietnamese meaning, one example sentence, '
+    'its CEFR level (A1-C2) and its word family: up to 6 other common forms written as '
+    '"form (part of speech)".'
+)
+
+CLASSIFY_PROMPT = (
+    'You classify English vocabulary for Vietnamese learners. For every given word return '
+    'the word exactly as given, the CEFR level of its most common meaning '
+    '(one of A1, A2, B1, B2, C1, C2), the best topic from this list: '
+    + ', '.join(TOPICS)
+    + ', and the word family: up to 6 other common forms written as "form (part of speech)", '
+    'e.g. "decision (n)", not including the word itself (empty list if none).'
+)
+
+READING_PROMPT = (
+    'You write short graded reading texts for Vietnamese learners of English. '
+    'Write an engaging, factual-sounding article of 150-250 words at the given CEFR level '
+    'that naturally uses as many of the given words as possible (each at least once, '
+    'inflected forms are fine). Do not invent quotes from real people. Return a title, the text '
+    'as plain paragraphs separated by blank lines, and the list of given words you used.'
 )
 
 
@@ -71,6 +97,9 @@ class _StudyPack(BaseModel):
     synonyms: list[str]
     antonyms: list[str]
     mnemonic: str
+    level: str
+    topic: str
+    word_family: list[str]
     questions: list[_Question]
 
 
@@ -80,12 +109,32 @@ class _TopicWord(BaseModel):
     definition: str
     meaning_vi: str
     example: str
+    level: str
+    word_family: list[str]
 
 
 class _TopicList(BaseModel):
     name: str
     description: str
+    topic: str
     words: list[_TopicWord]
+
+
+class _WordClass(BaseModel):
+    word: str
+    level: str
+    topic: str
+    word_family: list[str]
+
+
+class _Classification(BaseModel):
+    words: list[_WordClass]
+
+
+class _Reading(BaseModel):
+    title: str
+    text: str
+    used_words: list[str]
 
 
 # --- Public API ---
@@ -118,7 +167,67 @@ def generate_topic_list(topic, count, level):
     return {**result, 'cached': False}
 
 
+def classify_words(words):
+    """CEFR level, topic and word family for each word: {lower(word): {...}}.
+
+    Each word is cached on its own, so only unseen words go to the model.
+    """
+    result = {}
+    missing = []
+    for word in words:
+        normalized = ' '.join(word.split()).lower()
+        cached = _cache_get(_cache_key('classify', normalized))
+        if cached is not None:
+            result[normalized] = cached
+        elif normalized not in missing:
+            missing.append(normalized)
+    if missing:
+        parsed = _structured_completion(
+            _Classification, CLASSIFY_PROMPT, 'Words:\n' + '\n'.join(missing)
+        )
+        for item in clean_classification(parsed):
+            key = item.pop('word').lower()
+            if key in missing and key not in result:
+                result[key] = item
+                _cache_put(_cache_key('classify', key), 'classify', item)
+    return result
+
+
+def generate_reading(words, level, topic=''):
+    """A short graded article that uses the given words."""
+    words = sorted({' '.join(w.split()) for w in words if w.strip()}, key=str.lower)
+    normalized = f'{"|".join(w.lower() for w in words)}|{level}|{topic.lower()}'
+    key = _cache_key('reading', normalized)
+    cached = _cache_get(key)
+    if cached is not None:
+        return {**cached, 'cached': True}
+
+    user_msg = f'Level: {level}\nTopic: {topic or "any"}\nWords: {", ".join(words)}'
+    parsed = _structured_completion(_Reading, READING_PROMPT, user_msg)
+    result = clean_reading(parsed, words, level)
+    _cache_put(key, 'reading', result)
+    return {**result, 'cached': False}
+
+
 # --- Validation / cleanup of model output ---
+
+
+def _level(value):
+    text = _text(value, 10).upper()
+    return text if text in CEFR_LEVELS else ''
+
+
+def _topic(value):
+    text = ' '.join(_text(value, 60).split())
+    for known in TOPICS:
+        if known.lower() == text.lower():
+            return known
+    return text
+
+
+def _family(values, word):
+    # Drop the bare word itself; keep it as another part of speech, e.g. "budget (v)".
+    return [f for f in _string_list(values, limit=6) if f.lower() != word.lower()]
 
 
 def _text(value, limit=2000):
@@ -187,6 +296,9 @@ def clean_study_pack(word, data):
         'synonyms': _string_list(data.get('synonyms')),
         'antonyms': _string_list(data.get('antonyms')),
         'mnemonic': _text(data.get('mnemonic'), 500),
+        'level': _level(data.get('level')),
+        'topic': _topic(data.get('topic')),
+        'word_family': _family(data.get('word_family'), word),
         'questions': questions,
     }
 
@@ -208,16 +320,57 @@ def clean_topic_list(data, count):
                 'definition': _text(item.get('definition')),
                 'meaning_vi': _text(item.get('meaning_vi')),
                 'example': _text(item.get('example')),
+                'level': _level(item.get('level')),
+                'word_family': _family(item.get('word_family'), term),
             }
         )
         if len(words) == count:
             break
     if not words:
         raise LLMError('Model response did not include any words')
+    topic = _topic(data.get('topic'))
+    for word in words:
+        word['topic'] = topic
     return {
         'name': _text(data.get('name'), 120) or 'AI list',
         'description': _text(data.get('description')),
+        'topic': topic,
         'words': words,
+    }
+
+
+def clean_classification(data):
+    if isinstance(data, BaseModel):
+        data = data.model_dump()
+    out = []
+    for item in data.get('words') or []:
+        term = ' '.join(_text(item.get('word'), 200).split())
+        if term:
+            out.append(
+                {
+                    'word': term,
+                    'level': _level(item.get('level')),
+                    'topic': _topic(item.get('topic')),
+                    'word_family': _family(item.get('word_family'), term),
+                }
+            )
+    return out
+
+
+def clean_reading(data, words, level):
+    if isinstance(data, BaseModel):
+        data = data.model_dump()
+    text = _text(data.get('text'), 6000)
+    if not text:
+        raise LLMError('Model response did not include a text')
+    # Trust the text, not the model's claim, for which words were used.
+    used = [w for w in words if word_pattern(w).search(text)]
+    return {
+        'title': _text(data.get('title'), 200) or 'Reading',
+        'text': text,
+        'level': level,
+        'words': words,
+        'used_words': used,
     }
 
 

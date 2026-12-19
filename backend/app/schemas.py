@@ -10,7 +10,7 @@ from pydantic import (
     model_validator,
 )
 
-from .models import CARD_TYPES
+from .models import CARD_TYPES, CEFR_LEVELS
 
 EMAIL_PATTERN = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
@@ -236,13 +236,13 @@ def _clean_word_list(v: list[str] | None) -> list[str]:
     seen = set()
     for item in v or []:
         if not isinstance(item, str):
-            raise ValueError('Synonyms and antonyms must be strings')
+            raise ValueError('Synonyms, antonyms and word forms must be strings')
         text = item.strip()[:100]
         if text and text.lower() not in seen:
             seen.add(text.lower())
             out.append(text)
     if len(out) > 20:
-        raise ValueError('At most 20 synonyms or antonyms')
+        raise ValueError('At most 20 synonyms, antonyms or word forms')
     return out
 
 
@@ -280,10 +280,24 @@ class QuizQuestionInput(AppBaseModel):
         return self
 
 
-WORD_TEXT_FIELDS = ('definition', 'example', 'ipa', 'meaning_vi', 'mnemonic')
-WORD_FIELDS = (
-    'word', *WORD_TEXT_FIELDS, 'synonyms', 'antonyms', 'questions', 'is_favorite', 'is_learned'
-)
+WORD_TEXT_FIELDS = ('definition', 'example', 'ipa', 'meaning_vi', 'mnemonic', 'level', 'topic')
+WORD_LIST_FIELDS = ('synonyms', 'antonyms', 'word_family')
+WORD_FIELDS = ('word', *WORD_TEXT_FIELDS, *WORD_LIST_FIELDS, 'questions', 'is_favorite', 'is_learned')
+
+
+def clean_level(v: str | None) -> str:
+    """'' or one of the CEFR levels, case-insensitive."""
+    cleaned = (v or '').strip().upper()
+    if cleaned and cleaned not in CEFR_LEVELS:
+        raise ValueError('level must be one of ' + ', '.join(CEFR_LEVELS))
+    return cleaned
+
+
+def clean_topic(v: str | None) -> str:
+    cleaned = ' '.join((v or '').split())
+    if len(cleaned) > 60:
+        raise ValueError('Topic is too long (max 60 characters)')
+    return cleaned
 
 
 class _WordFieldsMixin(AppBaseModel):
@@ -297,7 +311,17 @@ class _WordFieldsMixin(AppBaseModel):
     def check_text(cls, v: str | None) -> str:
         return _clean_long_text(v)
 
-    @field_validator('synonyms', 'antonyms', check_fields=False)
+    @field_validator('level', check_fields=False)
+    @classmethod
+    def check_level(cls, v: str | None) -> str:
+        return clean_level(v)
+
+    @field_validator('topic', check_fields=False)
+    @classmethod
+    def check_topic(cls, v: str | None) -> str:
+        return clean_topic(v)
+
+    @field_validator(*WORD_LIST_FIELDS, check_fields=False)
     @classmethod
     def check_lists(cls, v: list[str] | None) -> list[str]:
         return _clean_word_list(v)
@@ -310,6 +334,9 @@ class WordCreateRequest(_WordFieldsMixin):
     ipa: str | None = ''
     meaning_vi: str | None = ''
     mnemonic: str | None = ''
+    level: str | None = ''
+    topic: str | None = ''
+    word_family: list[str] | None = None
     synonyms: list[str] | None = None
     antonyms: list[str] | None = None
     questions: list[QuizQuestionInput] | None = Field(default=None, max_length=10)
@@ -324,6 +351,9 @@ class WordUpdateRequest(_WordFieldsMixin):
     ipa: str | None = None
     meaning_vi: str | None = None
     mnemonic: str | None = None
+    level: str | None = None
+    topic: str | None = None
+    word_family: list[str] | None = None
     synonyms: list[str] | None = None
     antonyms: list[str] | None = None
     questions: list[QuizQuestionInput] | None = Field(default=None, max_length=10)
@@ -389,6 +419,10 @@ class AIGenerateRequest(AppBaseModel):
         if not cleaned or len(cleaned) > 200:
             raise ValueError('Word is required (max 200 characters)')
         return cleaned
+
+
+class AIClassifyRequest(AppBaseModel):
+    list_id: int
 
 
 class AITopicListRequest(AppBaseModel):

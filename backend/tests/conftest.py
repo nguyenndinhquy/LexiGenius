@@ -22,6 +22,7 @@ def app():
         TESTING = True
         SQLALCHEMY_DATABASE_URI = 'sqlite:///' + db_path.replace('\\', '/')
         OPENAI_API_KEY = ''
+        GUARDIAN_API_KEY = ''
         SECRET_KEY = 'test-secret-key-at-least-32-bytes-long!'
         JWT_SECRET_KEY = 'test-secret-key-at-least-32-bytes-long!'
 

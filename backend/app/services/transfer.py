@@ -13,8 +13,11 @@ import zlib
 
 import genanki
 
+from ..models import CEFR_LEVELS
+
 CSV_COLUMNS = (
-    'word', 'ipa', 'definition', 'meaning_vi', 'example', 'synonyms', 'antonyms', 'mnemonic'
+    'word', 'ipa', 'definition', 'meaning_vi', 'example', 'synonyms', 'antonyms', 'mnemonic',
+    'level', 'topic', 'word_family',
 )
 LIST_SEPARATOR = ';'
 
@@ -71,6 +74,9 @@ def _word_row(word):
         'synonyms': LIST_SEPARATOR.join(word.synonyms or []),
         'antonyms': LIST_SEPARATOR.join(word.antonyms or []),
         'mnemonic': word.mnemonic or '',
+        'level': word.level or '',
+        'topic': word.topic or '',
+        'word_family': LIST_SEPARATOR.join(word.word_family or []),
     }
 
 
@@ -132,6 +138,7 @@ def _row_to_word(row):
     term = (row.get('word') or '').strip()
     if not term:
         return None
+    level = (row.get('level') or '').strip().upper()
     return {
         'word': term[:200],
         'ipa': (row.get('ipa') or '').strip()[:120],
@@ -141,6 +148,10 @@ def _row_to_word(row):
         'synonyms': _split_list(row.get('synonyms')),
         'antonyms': _split_list(row.get('antonyms')),
         'mnemonic': (row.get('mnemonic') or '').strip(),
+        # Unknown level labels (e.g. "intermediate") are dropped rather than failing the row.
+        'level': level if level in CEFR_LEVELS else '',
+        'topic': ' '.join((row.get('topic') or '').split())[:60],
+        'word_family': _split_list(row.get('word_family'))[:20],
     }
 
 
@@ -153,6 +164,9 @@ _HEADER_ALIASES = {
     'example': 'example', 'ví dụ': 'example', 'sentence': 'example',
     'synonyms': 'synonyms', 'antonyms': 'antonyms',
     'mnemonic': 'mnemonic', 'mẹo nhớ': 'mnemonic', 'memory hook': 'mnemonic',
+    'level': 'level', 'cefr': 'level', 'trình độ': 'level',
+    'topic': 'topic', 'chủ đề': 'topic', 'category': 'topic',
+    'word_family': 'word_family', 'word family': 'word_family', 'họ từ': 'word_family',
 }
 
 

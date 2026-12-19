@@ -65,6 +65,9 @@ class Config:
     OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY', '')
     OPENAI_BASE_URL = os.environ.get('OPENAI_BASE_URL', 'https://api.openai.com/v1').rstrip('/')
     OPENAI_MODEL = os.environ.get('OPENAI_MODEL', 'gpt-4o-mini')
+    # The Guardian's "test" key works for development; register a free key for production.
+    # Empty disables The Guardian, leaving Wikipedia as the only article source.
+    GUARDIAN_API_KEY = os.environ.get('GUARDIAN_API_KEY', 'test')
     CORS_ORIGINS = [
         origin.strip()
         for origin in os.environ.get(

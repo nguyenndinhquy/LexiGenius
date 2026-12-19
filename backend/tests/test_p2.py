@@ -134,9 +134,15 @@ def test_word_ai_fields_and_quiz(client, auth_headers):
         synonyms=['tough', 'hardy'],
         antonyms=['fragile'],
         mnemonic='Re-zi: bật lại như lò xo.',
+        level='b2',
+        topic='  Feelings   &  personality ',
+        word_family=['resilience (n)', 'resiliently (adv)'],
         questions=[QUESTION],
     )
     assert word['ipa'] == '/rɪˈzɪliənt/'
+    assert word['level'] == 'B2'
+    assert word['topic'] == 'Feelings & personality'
+    assert word['word_family'] == ['resilience (n)', 'resiliently (adv)']
     assert word['synonyms'] == ['tough', 'hardy']
     assert word['questions'][0]['answer_index'] == 1
 
@@ -214,6 +220,9 @@ def test_ai_generate_uses_cache(client, auth_headers, fake_llm, app):
         synonyms=['tough'],
         antonyms=['fragile'],
         mnemonic='Re-zi: bật lại như lò xo.',
+        level='b2',
+        topic='feelings & personality',
+        word_family=['resilience (n)', 'Resilient', 'resiliently (adv)'],
         questions=[llm_service._Question(**QUESTION)],
     )
     completions = fake_llm(parsed)
@@ -223,6 +232,9 @@ def test_ai_generate_uses_cache(client, auth_headers, fake_llm, app):
     body = first.get_json()
     assert body['cached'] is False
     assert body['meaning_vi'] == 'kiên cường'
+    assert body['level'] == 'B2'
+    assert body['topic'] == 'Feelings & personality'
+    assert body['word_family'] == ['resilience (n)', 'resiliently (adv)']
     assert body['questions'][0]['options'][1] == 'resilient'
 
     second = client.post('/api/ai/generate', json={'word': ' resilient '}, headers=auth_headers)
@@ -236,9 +248,16 @@ def test_ai_topic_list(client, auth_headers, fake_llm):
     parsed = llm_service._TopicList(
         name='Airport',
         description='Words for travelling by plane.',
+        topic='travel',
         words=[
             llm_service._TopicWord(
-                word=w, ipa='', definition=f'def {w}', meaning_vi='', example=''
+                word=w,
+                ipa='',
+                definition=f'def {w}',
+                meaning_vi='',
+                example='',
+                level='a2',
+                word_family=[],
             )
             for w in ('boarding pass', 'gate', 'Gate', 'customs')
         ],
@@ -250,6 +269,8 @@ def test_ai_topic_list(client, auth_headers, fake_llm):
     assert res.status_code == 200
     data = res.get_json()
     assert [w['word'] for w in data['words']] == ['boarding pass', 'gate', 'customs']
+    assert data['topic'] == 'Travel'
+    assert {(w['level'], w['topic']) for w in data['words']} == {('A2', 'Travel')}
 
     bad = client.post(
         '/api/ai/topic-list', json={'topic': 'x', 'level': 'expert'}, headers=auth_headers

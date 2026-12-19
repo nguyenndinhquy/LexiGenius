@@ -9,14 +9,25 @@ from sqlalchemy.orm import selectinload
 from ..clock import utcnow
 from ..extensions import db
 from ..http import json_error, pagination_meta, parse_pagination, parse_schema
-from ..models import QuizQuestion, Review, ReviewLog, VocabList, Word
+from ..models import (
+    CEFR_LEVELS,
+    TOPICS,
+    QuizQuestion,
+    Review,
+    ReviewLog,
+    VocabList,
+    Word,
+)
 from ..schemas import (
+    WORD_LIST_FIELDS,
     WORD_TEXT_FIELDS,
     BulkWordsRequest,
     VocabListCreateRequest,
     VocabListUpdateRequest,
     WordCreateRequest,
     WordUpdateRequest,
+    clean_level,
+    clean_topic,
 )
 from ..services.dates import as_date, local_date_expr, local_now, resolve_timezone
 from .auth import login_required
@@ -51,6 +62,26 @@ def _reviews_by_word(user, words):
     return {review.word_id: review for review in reviews}
 
 
+def filter_words(query):
+    """Apply ``?level=B1,B2`` and ``?topic=Travel`` filters (``level=none``: no level yet; empty: any)."""
+    raw_levels = [p for p in (request.args.get('level') or '').split(',') if p.strip()]
+    if raw_levels:
+        levels = []
+        for part in raw_levels:
+            if part.strip().lower() == 'none':
+                levels.append('')
+            else:
+                try:
+                    levels.append(clean_level(part))
+                except ValueError:
+                    continue
+        query = query.filter(Word.level.in_(levels or ['?']))
+    topic = clean_topic((request.args.get('topic') or '')[:60])
+    if topic:
+        query = query.filter(func.lower(Word.topic) == topic.lower())
+    return query
+
+
 def _duplicate_word(list_id, term, exclude_id=None):
     query = Word.query.filter(
         Word.list_id == list_id,
@@ -78,7 +109,7 @@ def _apply_word_fields(word, payload, fields):
         value = getattr(payload, field)
         if field in WORD_TEXT_FIELDS:
             setattr(word, field, value or '')
-        elif field in ('synonyms', 'antonyms'):
+        elif field in WORD_LIST_FIELDS:
             setattr(word, field, list(value or []))
         elif field == 'questions':
             _set_questions(word, value)
@@ -92,7 +123,7 @@ def new_word(user, vocab_list, payload):
     _apply_word_fields(
         word,
         payload,
-        (*WORD_TEXT_FIELDS, 'synonyms', 'antonyms', 'questions', 'is_favorite', 'is_learned'),
+        (*WORD_TEXT_FIELDS, *WORD_LIST_FIELDS, 'questions', 'is_favorite', 'is_learned'),
     )
     review = Review(
         user_id=user.id,
@@ -211,7 +242,7 @@ def list_words(user, list_id):
     if err is not None:
         return err
 
-    base_query = Word.query.filter_by(list_id=vocab_list.id)
+    base_query = filter_words(Word.query.filter_by(list_id=vocab_list.id))
     total = base_query.count()
     words = (
         base_query.options(selectinload(Word.questions))
@@ -324,7 +355,7 @@ def list_all_words(user):
     if err is not None:
         return err
 
-    base_query = Word.query.join(VocabList).filter(VocabList.user_id == user.id)
+    base_query = filter_words(Word.query.join(VocabList).filter(VocabList.user_id == user.id))
     total = base_query.count()
     words = (
         base_query.options(selectinload(Word.questions))
@@ -338,6 +369,98 @@ def list_all_words(user):
         words=[word.to_dict(reviews.get(word.id)) for word in words],
         pagination=pagination_meta(total, params),
     )
+
+
+@vocabulary_bp.get('/facets')
+@login_required
+def word_facets(user):
+    """Word counts per CEFR level and per topic (optionally within one list)."""
+    query = (
+        db.session.query(Word.level, Word.topic, func.count(Word.id))
+        .join(VocabList)
+        .filter(VocabList.user_id == user.id)
+    )
+    list_id = request.args.get('list_id', type=int)
+    if list_id is not None:
+        query = query.filter(Word.list_id == list_id)
+
+    levels = dict.fromkeys(CEFR_LEVELS, 0)
+    levels['none'] = 0
+    topics = {}
+    for level, topic, count in query.group_by(Word.level, Word.topic):
+        levels[level if level in levels else 'none'] += count
+        name = topic or ''
+        # Group "travel" and "Travel" together under the first spelling seen.
+        key = name.lower()
+        if key in topics:
+            topics[key]['count'] += count
+        else:
+            topics[key] = {'topic': name, 'count': count}
+    return jsonify(
+        levels=levels,
+        topics=sorted(topics.values(), key=lambda t: (t['topic'] == '', -t['count'], t['topic'])),
+        suggested_topics=list(TOPICS),
+    )
+
+
+def _family_heads(word):
+    """Lower-case base forms named in a word family entry like "decision (n)"."""
+    return {entry.split(' (')[0].strip().lower() for entry in word.word_family or []}
+
+
+@vocabulary_bp.get('/words/<int:word_id>/related')
+@login_required
+def related_words(user, word_id):
+    """The learner's other words linked to this one.
+
+    ``family``: same word family; ``meaning``: listed as a synonym/antonym either way;
+    ``topic``: same topic (closest level first).
+    """
+    word = _owned_word(user, word_id)
+    if word is None:
+        return json_error('Word not found', 404)
+
+    term = word.word.lower()
+    family = _family_heads(word)
+    linked = {s.lower() for s in (word.synonyms or []) + (word.antonyms or [])}
+    level_rank = {lvl: i for i, lvl in enumerate(CEFR_LEVELS)}
+    here = level_rank.get(word.level)
+
+    groups = {'family': [], 'meaning': [], 'topic': []}
+    seen = {term}
+    others = (
+        Word.query.join(VocabList)
+        .filter(VocabList.user_id == user.id, Word.id != word.id)
+        .order_by(Word.id)
+        .all()
+    )
+    topic_matches = []
+    for other in others:
+        other_term = other.word.lower()
+        if other_term in seen:
+            continue
+        brief = {
+            'id': other.id,
+            'list_id': other.list_id,
+            'word': other.word,
+            'meaning_vi': other.meaning_vi or '',
+            'level': other.level or '',
+            'topic': other.topic or '',
+        }
+        if other_term in family or term in _family_heads(other):
+            groups['family'].append(brief)
+        elif other_term in linked or term in {
+            s.lower() for s in (other.synonyms or []) + (other.antonyms or [])
+        }:
+            groups['meaning'].append(brief)
+        elif word.topic and (other.topic or '').lower() == word.topic.lower():
+            distance = abs(level_rank.get(other.level, 9) - here) if here is not None else 0
+            topic_matches.append((distance, brief))
+        else:
+            continue
+        seen.add(other_term)
+    groups['topic'] = [b for _, b in sorted(topic_matches, key=lambda x: x[0])[:12]]
+    return jsonify(word_id=word.id, **groups)
 
 
 @vocabulary_bp.get('/quiz')
