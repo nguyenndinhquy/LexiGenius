@@ -1,0 +1,39 @@
+# Files AI coding assistants should not read: secrets, dependencies, build output,
+# caches, local data and generated lock files. Same list in .aiignore, .cursorignore
+# and .aiderignore; Claude Code reads .claude/settings.json.
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies and environments
+node_modules/
+venv/
+.venv/
+
+# Build output, caches and reports
+dist/
+dev-dist/
+coverage/
+htmlcov/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+playwright-report/
+test-results/
+e2e/.tmp/
+
+# Local data and logs
+*.sqlite3
+*.db
+pgdata/
+instance/
+*.log
+
+# Generated lock files (versions: package.json, requirements.in)
+frontend/package-lock.json
+backend/requirements*.txt
+
+# Agent worktrees: full copies of this repository
+.claude/worktrees/

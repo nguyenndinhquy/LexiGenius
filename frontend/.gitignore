@@ -1,5 +1,4 @@
-dev-dist/
-coverage/
+# Test output (build output and node_modules: root .gitignore)
 playwright-report/
 test-results/
 e2e/.tmp/

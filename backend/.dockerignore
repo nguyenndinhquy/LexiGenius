@@ -1,0 +1,13 @@
+# Keep the image to the app itself: no secrets, caches, local databases or tests.
+.env
+.env.*
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+instance/
+*.sqlite3
+*.db
+tests/
